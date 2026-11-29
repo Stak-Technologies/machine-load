@@ -14,9 +14,10 @@ struct PanelView: View {
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
                     Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
                     Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
-                    Text(verbatim: "5 min \(formatLoad(head.load5)) · 15 min \(formatLoad(head.load15))").monospacedDigit().foregroundStyle(.secondary)
+                    Text(verbatim: slowdown(head.load1, head.cores)).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
                 }
-                Text(verbatim: explain(head.load1, head.cores)).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: "5 min \(formatLoad(head.load5)) · 15 min \(formatLoad(head.load15))").monospacedDigit().foregroundStyle(.secondary)
+                Text(verbatim: explain(head.cores)).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Measuring this Mac…").foregroundStyle(.secondary)
             }

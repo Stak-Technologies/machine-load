@@ -22,12 +22,13 @@ import Testing
     #expect(pct(77.5) == "78%")
 }
 
-@Test func explainWording() {
-    #expect(explain(7.2, 10) == "Load is how many tasks want the processor at once, averaged over the last minute. 7 wanted it and your Mac has 10 cores, so nothing waits: work runs at full speed.")
-    #expect(explain(27.4, 10) == "Load is how many tasks want the processor at once, averaged over the last minute. 27 wanted it, but your Mac has 10 cores, so work runs about 2.7× slower: a 5-minute job takes about 14 minutes.")
-    #expect(explain(120, 10).contains("about 12× slower: a 5-minute job takes about 60 minutes."))
-    #expect(explain(300, 10).contains("a 5-minute job takes about 150 minutes"))
-    #expect(explain(5, 10).contains("full speed"))
+@Test func explainAndSlowdownWording() {
+    #expect(explain(10) == "Load is how many tasks want the processor at once, averaged over the last minute. Your Mac has 10 cores: up to 10 runs at full speed, and 20 means everything takes twice as long.")
+    #expect(slowdown(20, 10) == "100% slower (a 5-min job takes 10 min)")
+    #expect(slowdown(300, 10) == "2,900% slower (a 5-min job takes 150 min)")
+    #expect(slowdown(27.4, 10) == "174% slower (a 5-min job takes 14 min)")
+    #expect(slowdown(10, 10) == "full speed")
+    #expect(slowdown(5, 10) == "full speed")
 }
 
 @Test func ages() {

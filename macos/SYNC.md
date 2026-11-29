@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `fa1c557` (v0.1.3)
+Last mod commit checked: `d2b9539` (v0.1.4)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -13,8 +13,9 @@ Last mod commit checked: `fa1c557` (v0.1.3)
 | Chip / menu bar item: coloured dot + `Load N` | `register.tsx` `chip` | `MachineLoadApp.swift` | done |
 | `verdict()` thresholds and words | `hooks/sample.ts` | `Logic.swift` | done |
 | `formatLoad`, `pct` | `register.tsx` | `Logic.swift` | done |
-| Panel header: load, verdict, 5/15 min | `register.tsx` Pane | `PanelView.swift` | done |
-| `explain()` sentence: definition, then "runs at full speed" or "about N× slower: a 5-minute job takes about M minutes" (v0.1.3) | `sample.ts` | `Logic.swift` | done |
+| Panel header: load, verdict, slowdown; 5/15 min on their own dim line (v0.1.4) | `register.tsx` Pane | `PanelView.swift` | done |
+| `explain(cores)`: static definition and what the core count means (v0.1.4) | `sample.ts` | `Logic.swift` | done |
+| `slowdown()` in the header, verdict colour: "full speed" or "N% slower (a 5-min job takes M min)" (v0.1.4) | `sample.ts`, `register.tsx` | `Logic.swift`, `PanelView.swift` | done |
 | CPU · GPU · Memory free · cores · running line | `register.tsx` Pane | `PanelView.swift` | done |
 | Half-hour chart with dashed cores line | `register.tsx` `chart` | `ChartView.swift` | done |
 | Small chart beside the ponytail band | `register.tsx` | — | n/a |

@@ -31,17 +31,16 @@ func formatLoad(_ load: Double) -> String { load >= 100 ? toFixed(load, 0) : toF
 
 func pct(_ value: Double?) -> String { value.map { "\(jsRound($0))%" } ?? "…" }
 
-func explain(_ load: Double, _ cores: Int) -> String {
-    let rounded = jsRound(load)
-    let meaning = "Load is how many tasks want the processor at once, averaged over the last minute."
-    if load <= Double(cores) {
-        return "\(meaning) \(rounded) wanted it and your Mac has \(cores) cores, so nothing waits: work runs at full speed."
-    }
-    let slowdown = load / Double(cores)
-    let times = toFixed(slowdown, slowdown >= 10 ? 0 : 1)
-    let minutes = jsRound(5 * slowdown)
-    // shortcut: assumes the work is processor-bound and shares the cores evenly; disk- or network-bound work slows less.
-    return "\(meaning) \(rounded) wanted it, but your Mac has \(cores) cores, so work runs about \(times)× slower: a 5-minute job takes about \(minutes) minutes."
+func explain(_ cores: Int) -> String {
+    "Load is how many tasks want the processor at once, averaged over the last minute. Your Mac has \(cores) cores: up to \(cores) runs at full speed, and \(cores * 2) means everything takes twice as long."
+}
+
+// shortcut: assumes processor-bound work sharing the cores evenly; disk- or network-bound work slows less.
+func slowdown(_ load: Double, _ cores: Int) -> String {
+    if load <= Double(cores) { return "full speed" }
+    let factor = load / Double(cores)
+    let percent = jsRound((factor - 1) * 100).formatted(.number.locale(Locale(identifier: "en_US")))
+    return "\(percent)% slower (a 5-min job takes \(jsRound(5 * factor)) min)"
 }
 
 func formatAge(_ seconds: Double?) -> String {
