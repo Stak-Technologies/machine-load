@@ -23,9 +23,11 @@ import Testing
 }
 
 @Test func explainWording() {
-    #expect(explain(7.2, 10) == "On average 7 tasks wanted the processor at the same moment over the last minute. Your Mac has 10 cores, so nothing had to wait.")
-    #expect(explain(27.4, 10) == "On average 27 tasks wanted the processor at the same moment over the last minute, but your Mac has 10 cores. That is 2.7× more than it can run at once, so tasks queue and everything runs slower.")
-    #expect(explain(120, 10).contains("That is 12× more"))
+    #expect(explain(7.2, 10) == "Load is how many tasks want the processor at once, averaged over the last minute. 7 wanted it and your Mac has 10 cores, so nothing waits: work runs at full speed.")
+    #expect(explain(27.4, 10) == "Load is how many tasks want the processor at once, averaged over the last minute. 27 wanted it, but your Mac has 10 cores, so work runs about 2.7× slower: a 5-minute job takes about 14 minutes.")
+    #expect(explain(120, 10).contains("about 12× slower: a 5-minute job takes about 60 minutes."))
+    #expect(explain(300, 10).contains("a 5-minute job takes about 150 minutes"))
+    #expect(explain(5, 10).contains("full speed"))
 }
 
 @Test func ages() {

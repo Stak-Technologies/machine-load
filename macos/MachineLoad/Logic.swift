@@ -33,12 +33,15 @@ func pct(_ value: Double?) -> String { value.map { "\(jsRound($0))%" } ?? "…" 
 
 func explain(_ load: Double, _ cores: Int) -> String {
     let rounded = jsRound(load)
+    let meaning = "Load is how many tasks want the processor at once, averaged over the last minute."
     if load <= Double(cores) {
-        return "On average \(rounded) tasks wanted the processor at the same moment over the last minute. Your Mac has \(cores) cores, so nothing had to wait."
+        return "\(meaning) \(rounded) wanted it and your Mac has \(cores) cores, so nothing waits: work runs at full speed."
     }
-    let ratio = load / Double(cores)
-    let times = toFixed(ratio, ratio >= 10 ? 0 : 1)
-    return "On average \(rounded) tasks wanted the processor at the same moment over the last minute, but your Mac has \(cores) cores. That is \(times)× more than it can run at once, so tasks queue and everything runs slower."
+    let slowdown = load / Double(cores)
+    let times = toFixed(slowdown, slowdown >= 10 ? 0 : 1)
+    let minutes = jsRound(5 * slowdown)
+    // shortcut: assumes the work is processor-bound and shares the cores evenly; disk- or network-bound work slows less.
+    return "\(meaning) \(rounded) wanted it, but your Mac has \(cores) cores, so work runs about \(times)× slower: a 5-minute job takes about \(minutes) minutes."
 }
 
 func formatAge(_ seconds: Double?) -> String {

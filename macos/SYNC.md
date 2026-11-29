@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `b331931` (v0.1.2)
+Last mod commit checked: `fa1c557` (v0.1.3)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Last mod commit checked: `b331931` (v0.1.2)
 | `verdict()` thresholds and words | `hooks/sample.ts` | `Logic.swift` | done |
 | `formatLoad`, `pct` | `register.tsx` | `Logic.swift` | done |
 | Panel header: load, verdict, 5/15 min | `register.tsx` Pane | `PanelView.swift` | done |
-| `explain()` sentence | `sample.ts` | `Logic.swift` | done |
+| `explain()` sentence: definition, then "runs at full speed" or "about N× slower: a 5-minute job takes about M minutes" (v0.1.3) | `sample.ts` | `Logic.swift` | done |
 | CPU · GPU · Memory free · cores · running line | `register.tsx` Pane | `PanelView.swift` | done |
 | Half-hour chart with dashed cores line | `register.tsx` `chart` | `ChartView.swift` | done |
 | Small chart beside the ponytail band | `register.tsx` | — | n/a |
