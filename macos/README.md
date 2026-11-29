@@ -1,0 +1,31 @@
+# Machine Load for the menu bar
+
+A native macOS menu bar version of the machine-load Claude Code mod: the load number with a coloured dot in the menu
+bar, and on click the same panel as the mod, with the sortable, searchable "What is using it?" table.
+
+![The menu bar panel showing demo data](screenshot-demo.png)
+
+The load number comes straight from the Mac. The chart and table come from `~/.claude/state/machine-load-v2.json`,
+which the mod writes every 10 seconds, so they need at least one Claude Code session with the mod open. When that file
+is more than 30 seconds old, the panel says how old it is.
+
+## Build and run
+
+Needs macOS 14 or newer and Xcode.
+
+```
+cd macos
+xcodebuild -project MachineLoad.xcodeproj -scheme MachineLoad -configuration Release build
+```
+
+Or open `MachineLoad.xcodeproj` in Xcode and press Run. Tests: `xcodebuild -project MachineLoad.xcodeproj -scheme
+MachineLoad test`.
+
+`project.yml` is the source of the Xcode project. After adding or removing files run `xcodegen` here; do not change
+project settings in Xcode, or the next `xcodegen` run drops them.
+
+Demo data comes from the mod's `hooks/demo.ts`. After that file changes, run `scripts/make-demo-json.sh`.
+
+## Keeping it in step with the mod
+
+`SYNC.md` lists every mod feature and its Swift counterpart. `PLAN.md` records the design decisions.

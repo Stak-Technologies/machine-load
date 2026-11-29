@@ -1,6 +1,6 @@
 # machine-load for the menu bar: plan
 
-Status: **draft, waiting for Michael's approval.** Nothing is built yet.
+Status: **approved 2026-11-29; v1 built.** See README.md to build and run.
 
 ## What it is
 
