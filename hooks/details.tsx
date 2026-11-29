@@ -71,8 +71,8 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
   const containerHit = (c: ContainerRow) => matches(query, c.label, c.branch, c.step, c.owner, c.folder)
 
   const lines: Line[] = []
-  const containerLine = (c: ContainerRow, depth: number, showOwner: boolean): Line => ({
-    key: c.key + depth,
+  const containerLine = (c: ContainerRow, parent: string, depth: number, showOwner: boolean): Line => ({
+    key: `${parent}/${c.key}`,
     depth,
     name: c.label,
     sub: [c.branch, c.step, showOwner ? `from ${c.owner ?? 'no session found'}` : 'in Docker'].filter(Boolean).join(' · '),
@@ -99,10 +99,10 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
       })
       if (hasContainers && isExpanded(proc.key)) {
         const shown = proc.containers.filter(c => !isSearching || matches(query, proc.label) || containerHit(c))
-        for (const c of ordered(`${proc.key}/c`, shown, x => x.key, containerMetric)) lines.push(containerLine(c, depth + 1, true))
+        for (const c of ordered(`${proc.key}/c`, shown, x => x.key, containerMetric)) lines.push(containerLine(c, proc.key, depth + 1, true))
       }
     }
-    for (const c of ordered(`${group.key}/c`, containers, x => x.key, containerMetric)) lines.push(containerLine(c, depth, false))
+    for (const c of ordered(`${group.key}/c`, containers, x => x.key, containerMetric)) lines.push(containerLine(c, group.key, depth, false))
   }
 
   for (const section of snap.sections) {
