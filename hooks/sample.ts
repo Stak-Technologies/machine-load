@@ -396,10 +396,14 @@ export function verdict(load: number, cores: number): { word: string; tone: 'suc
 
 export function explain(load: number, cores: number): string {
   const rounded = Math.round(load)
+  const meaning = `Load is how many tasks want the processor at once, averaged over the last minute.`
   if (load <= cores) {
-    return `On average ${rounded} tasks wanted the processor at the same moment over the last minute. Your Mac has ${cores} cores, so nothing had to wait.`
+    return `${meaning} ${rounded} wanted it and your Mac has ${cores} cores, so nothing waits: work runs at full speed.`
   }
-  const times = (load / cores).toFixed(load / cores >= 10 ? 0 : 1)
+  const slowdown = load / cores
+  const times = slowdown.toFixed(slowdown >= 10 ? 0 : 1)
+  const minutes = Math.round(5 * slowdown)
 
-  return `On average ${rounded} tasks wanted the processor at the same moment over the last minute, but your Mac has ${cores} cores. That is ${times}× more than it can run at once, so tasks queue and everything runs slower.`
+  // shortcut: assumes the work is processor-bound and shares the cores evenly; disk- or network-bound work slows less.
+  return `${meaning} ${rounded} wanted it, but your Mac has ${cores} cores, so work runs about ${times}× slower: a 5-minute job takes about ${minutes} minutes.`
 }
