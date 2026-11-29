@@ -12,15 +12,15 @@ struct PanelView: View {
             if let head = store.headline {
                 let mood = verdict(head.load1, head.cores)
                 let slow = slowdown(head.load1, head.cores)
-                let number = Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
-                let word = Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
-                let slower = Text(verbatim: slow.headline).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
+                let number = slot(formatLoad(head.load1), widest: "300.0", font: .title.weight(.semibold), color: mood.tone.color)
+                let word = slot(mood.word, widest: "Overloaded", font: .body.weight(.medium), color: mood.tone.color)
+                let slower = slot(slow.headline, widest: "2,900% slower", font: .body.weight(.medium), color: mood.tone.color)
                 let refreshPicker = Picker("Refresh", selection: $store.refreshSeconds) {
                     ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
                 }
                 .fixedSize()
                 .help("How often to measure. Shared with the machine-load mod and every Claude Code session")
-                // Narrowing steps: drop the picker first, then move "% slower" under the number.
+                // Narrowing steps: drop the picker first, then move "% slower" under the number. Slots are sized for the widest values, so the steps happen at fixed widths.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; slower; Spacer(minLength: 8); refreshPicker }
                     HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; slower }
@@ -84,5 +84,15 @@ struct PanelView: View {
         .frame(width: isWindow ? nil : 620, alignment: .topLeading)
         .frame(minWidth: isWindow ? 370 : nil, maxWidth: .infinity, maxHeight: isWindow ? .infinity : nil, alignment: .topLeading)
         .onAppear { if store.isDetailsOpen { store.view.openSorted() } }
+    }
+
+    /// Reserves the width of `widest` so the header doesn't change layout as the live value changes.
+    private func slot(_ text: String, widest: String, font: Font, color: Color) -> some View {
+        ZStack(alignment: .leading) {
+            Text(verbatim: widest).hidden()
+            Text(verbatim: text).foregroundStyle(color)
+        }
+        .font(font)
+        .monospacedDigit()
     }
 }

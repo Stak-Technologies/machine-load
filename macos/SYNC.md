@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `02b92be` (v0.1.10)
+Last mod commit checked: `24990c4` (v0.1.12)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -39,5 +39,5 @@ Last mod commit checked: `02b92be` (v0.1.10)
 | Live headline load from `getloadavg()` | — | `Store.swift` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | done |
 | Quit button, no Dock icon | — | `MachineLoadApp.swift` | done (Swift only) |
-| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10), labelled "Refresh" (v0.1.10, 02b92be), right-aligned in the header row; app-only narrowing (Michael): hide the picker, then move "% slower" under the number (ViewThatFits; window minimum 370 pt, set by the 340 pt chart); `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
+| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10), labelled "Refresh" (v0.1.10, 02b92be), right-aligned in the header row; app-only narrowing (Michael): hide the picker, then move "% slower" under the number (ViewThatFits; slots sized for "300.0", "Overloaded", "2,900% slower" as in v0.1.12 24990c4, so the steps happen at fixed widths; the mod hides the slowdown where the app moves it; window minimum 370 pt, set by the 340 pt chart); `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
 | Details hint "ready after the next sample" | register.tsx, v0.1.6 | PanelView | done |
