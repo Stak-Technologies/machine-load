@@ -16,6 +16,12 @@ struct PanelView: View {
                     Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
                     Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
                     Text(verbatim: slow.headline).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
+                    Spacer()
+                    Picker("Refresh every", selection: $store.refreshSeconds) {
+                        ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
+                    }
+                    .fixedSize()
+                    .help("Shared with the machine-load mod and every Claude Code session")
                 }
                 if let example = slow.example {
                     Text(verbatim: example).monospacedDigit().foregroundStyle(mood.tone.color)
@@ -44,13 +50,6 @@ struct PanelView: View {
                         } else {
                             TableView(snap: snap).frame(minHeight: isWindow ? 240 : 380)
                         }
-                    }
-                    Picker("Refresh every", selection: $store.refreshSeconds) {
-                        ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
-                    }
-                    .fixedSize()
-                    .help("Shared with the machine-load mod and every Claude Code session")
-                    if store.isDetailsOpen {
                         Text(verbatim: "CPU % is a share of one core (100% = one core fully busy; \(snap.cores * 100)% = the whole Mac). Docker rows show the CI containers and databases inside Docker's VM, so their CPU is also part of the Docker row. Fan speed needs admin rights on Apple Silicon, so it is not shown.")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
