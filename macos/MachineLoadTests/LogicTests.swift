@@ -27,8 +27,8 @@ import Testing
     #expect(slowdown(20, 10) == "100% slower (a 5-min job takes 10 min)")
     #expect(slowdown(300, 10) == "2,900% slower (a 5-min job takes 150 min)")
     #expect(slowdown(27.4, 10) == "174% slower (a 5-min job takes 14 min)")
-    #expect(slowdown(10, 10) == "full speed")
-    #expect(slowdown(5, 10) == "full speed")
+    #expect(slowdown(10, 10) == "No slowdown")
+    #expect(slowdown(5, 10) == "No slowdown")
 }
 
 @Test func ages() {
