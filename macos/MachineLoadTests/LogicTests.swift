@@ -69,6 +69,7 @@ import Testing
     #expect(Settings.refreshSeconds(nil) == 10)
     #expect(Settings.refreshSeconds(Data("not json".utf8)) == 10)
     #expect(Settings.refreshSeconds(Data(#"{"refreshSeconds":7}"#.utf8)) == 10)
+    #expect(Settings.refreshSeconds(Data(#"{"refreshSeconds":"30"}"#.utf8)) == 10)
     #expect(Settings.refreshSeconds(Data(#"{"refreshSeconds":30,"other":1}"#.utf8)) == 30)
     #expect(Settings.refreshSeconds(Settings.encode(refreshSeconds: 60)) == 60)
     #expect(Settings.staleAfterMs(5) == 30_000)

@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `3ba732d` (v0.1.5)
+Last mod commit checked: `acf222d` (v0.1.6)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -39,4 +39,5 @@ Last mod commit checked: `3ba732d` (v0.1.5)
 | Live headline load from `getloadavg()` | — | `Store.swift` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | done |
 | Quit button, no Dock icon | — | `MachineLoadApp.swift` | done (Swift only) |
-| Refresh interval setting (5/10/30/60 s, default 10, shared and remembered in `~/.claude/state/machine-load-settings.json`; stale after max(30 s, 3 × interval)) | proposed to the mod session | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView | done in Swift; mod side pending |
+| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10) above the details caption; `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
+| Details hint "ready after the next sample" | register.tsx, v0.1.6 | PanelView | done |
