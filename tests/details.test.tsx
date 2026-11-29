@@ -95,3 +95,18 @@ test('/load demo shows only made-up sessions and toggles back', async ($, on) =>
   const second = await $.command.run({ command: 'load', args: 'demo' } as any)
   expect(String((second as any)?.text).startsWith('Demo data off')).toBe(true)
 })
+
+test('a container listed under its session and under Docker gets two distinct rows', async ($, on) => {
+  const gate = SNAP.sections[1]!.groups[0]!.procs[0]!.containers[0]!
+  const both = { ...SNAP, sections: [{ ...SNAP.sections[0]!, groups: [{ ...SNAP.sections[0]!.groups[0]!, containers: [gate] }, SNAP.sections[0]!.groups[1]!] }, SNAP.sections[1]!] }
+  on('state.get', { plugin: 'machine-load', key: 'snapshot' }, () => ({ value: { value: { shape: 'snapshot-2', value: both }, version: 1 } }))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  await ui.press({ key: 'details' } as any)
+  await ui.press({ key: 'toggle-all' } as any)
+
+  const rowKeys = (await ui.findAll({ type: 'Box' } as any)).map((b: any) => String(b.key ?? b.props?.key ?? '')).filter((k: string) => k.startsWith('r-'))
+  const gateRows = rowKeys.filter((k: string) => k.endsWith('/c1'))
+  expect(gateRows.length).toBe(2)
+  expect(new Set(rowKeys).size).toBe(rowKeys.length)
+  await ui.unmount()
+})
