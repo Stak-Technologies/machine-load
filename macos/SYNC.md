@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `2046584`
+Last mod commit checked: `b331931` (v0.1.2)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -36,5 +36,5 @@ Last mod commit checked: `2046584`
 | Keep open / pop-out window | — | `MachineLoadApp.swift` | planned (Swift only) |
 | Stale-table state ("last measured N s ago", > 30 s) | — | `Store.swift` | planned (Swift only) |
 | Live headline load from `getloadavg()` | — | `Store.swift` | planned (Swift only) |
-| Unique row IDs (container appears twice at the same depth) | `details.tsx` uses `c.key + depth` | parent-path IDs | mod-todo (note to send) |
+| Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | planned (mod done) |
 | Quit button, no Dock icon | — | `MachineLoadApp.swift` | planned (Swift only) |
