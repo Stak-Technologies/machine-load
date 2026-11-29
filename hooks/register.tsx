@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { Snapshot } from '../types'
-import { ageOf, buildSnapshot, explain, isUsableSample, liveSessions, parsePs, verdict } from './sample'
+import { ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, verdict } from './sample'
 import type { DockerInput, SessionInfo } from './sample'
 import { DEMO_SNAPSHOT } from './demo'
 import { details } from './details'
@@ -248,11 +248,14 @@ export const register: Register = on => {
           <Text weight="medium" color={mood.tone}>
             {mood.word}
           </Text>
-          <Text dimColor tabular>
-            5 min {formatLoad(snap.load5)} · 15 min {formatLoad(snap.load15)}
+          <Text weight="medium" color={mood.tone} tabular>
+            {slowdown(snap.load1, snap.cores)}
           </Text>
         </Box>
-        <Text>{explain(snap.load1, snap.cores)}</Text>
+        <Text dimColor tabular>
+          5 min {formatLoad(snap.load5)} · 15 min {formatLoad(snap.load15)}
+        </Text>
+        <Text>{explain(snap.cores)}</Text>
         <Text dimColor tabular>
           CPU {pct(snap.cpuPct)} · GPU {pct(snap.gpuPct)} · Memory free {pct(snap.memFreePct)} · {snap.cores} cores ·{' '}
           {snap.runnable} programs running right now
