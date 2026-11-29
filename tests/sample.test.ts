@@ -70,9 +70,9 @@ test('cpu comes from the time delta and work is credited to its session', async 
   expect(jest?.label).toBe('Jest test runner')
   expect(jest?.ageSec).toBe(65)
   expect(explain(10).includes('20 means everything takes twice as long')).toBe(true)
-  expect(slowdown(20, 10)).toBe('100% slower (a 5-min job takes 10 min)')
-  expect(slowdown(300, 10)).toBe('2,900% slower (a 5-min job takes 150 min)')
-  expect(slowdown(5, 10)).toBe('No slowdown')
+  expect(slowdown(20, 10)).toEqual({ headline: '100% slower', example: '(a 5-min job takes 10 min)' })
+  expect(slowdown(300, 10)).toEqual({ headline: '2,900% slower', example: '(a 5-min job takes 150 min)' })
+  expect(slowdown(5, 10)).toEqual({ headline: 'No slowdown' })
 })
 
 test('a Docker gate is credited to the session that ran it', async () => {

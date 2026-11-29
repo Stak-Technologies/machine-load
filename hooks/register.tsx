@@ -253,6 +253,7 @@ export const register: Register = on => {
     }
 
     const isOpen = await read($, isDetailsOpen)
+    const slow = slowdown(snap.load1, snap.cores)
     const { Select } = elements as typeof elements & { Select?: any }
 
     return (
@@ -265,9 +266,14 @@ export const register: Register = on => {
             {mood.word}
           </Text>
           <Text weight="medium" color={mood.tone} tabular>
-            {slowdown(snap.load1, snap.cores)}
+            {slow.headline}
           </Text>
         </Box>
+        {slow.example && (
+          <Text color={mood.tone} tabular>
+            {slow.example}
+          </Text>
+        )}
         <Text dimColor tabular>
           5 min {formatLoad(snap.load5)} · 15 min {formatLoad(snap.load15)}
         </Text>

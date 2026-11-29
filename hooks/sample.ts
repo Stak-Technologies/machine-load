@@ -412,10 +412,10 @@ export function explain(cores: number): string {
 }
 
 // shortcut: assumes processor-bound work sharing the cores evenly; disk- or network-bound work slows less.
-export function slowdown(load: number, cores: number): string {
-  if (load <= cores) return 'No slowdown'
+export function slowdown(load: number, cores: number): { headline: string; example?: string } {
+  if (load <= cores) return { headline: 'No slowdown' }
   const factor = load / cores
   const percent = Math.round((factor - 1) * 100)
 
-  return `${percent.toLocaleString('en-US')}% slower (a 5-min job takes ${Math.round(5 * factor)} min)`
+  return { headline: `${percent.toLocaleString('en-US')}% slower`, example: `(a 5-min job takes ${Math.round(5 * factor)} min)` }
 }
