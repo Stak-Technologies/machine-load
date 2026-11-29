@@ -394,16 +394,15 @@ export function verdict(load: number, cores: number): { word: string; tone: 'suc
   return { word: 'Overloaded', tone: 'error' }
 }
 
-export function explain(load: number, cores: number): string {
-  const rounded = Math.round(load)
-  const meaning = `Load is how many tasks want the processor at once, averaged over the last minute.`
-  if (load <= cores) {
-    return `${meaning} ${rounded} wanted it and your Mac has ${cores} cores, so nothing waits: work runs at full speed.`
-  }
-  const slowdown = load / cores
-  const times = slowdown.toFixed(slowdown >= 10 ? 0 : 1)
-  const minutes = Math.round(5 * slowdown)
+export function explain(cores: number): string {
+  return `Load is how many tasks want the processor at once, averaged over the last minute. Your Mac has ${cores} cores: up to ${cores} runs at full speed, and ${cores * 2} means everything takes twice as long.`
+}
 
-  // shortcut: assumes the work is processor-bound and shares the cores evenly; disk- or network-bound work slows less.
-  return `${meaning} ${rounded} wanted it, but your Mac has ${cores} cores, so work runs about ${times}× slower: a 5-minute job takes about ${minutes} minutes.`
+// shortcut: assumes processor-bound work sharing the cores evenly; disk- or network-bound work slows less.
+export function slowdown(load: number, cores: number): string {
+  if (load <= cores) return 'full speed'
+  const factor = load / cores
+  const percent = Math.round((factor - 1) * 100)
+
+  return `${percent.toLocaleString('en-US')}% slower (a 5-min job takes ${Math.round(5 * factor)} min)`
 }

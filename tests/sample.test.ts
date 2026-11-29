@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, explain, isUsableSample, liveSessions, matches, owningSession, parseCpuTime } from '../hooks/sample'
+import { arrange, buildSnapshot, describe, explain, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuTime } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -69,9 +69,10 @@ test('cpu comes from the time delta and work is credited to its session', async 
   const jest = snapshot.sections[0]?.groups[0]?.procs[0]
   expect(jest?.label).toBe('Jest test runner')
   expect(jest?.ageSec).toBe(65)
-  expect(explain(25, 10).includes('2.5×')).toBe(true)
-  expect(explain(300, 10).includes('a 5-minute job takes about 150 minutes')).toBe(true)
-  expect(explain(5, 10).includes('full speed')).toBe(true)
+  expect(explain(10).includes('20 means everything takes twice as long')).toBe(true)
+  expect(slowdown(20, 10)).toBe('100% slower (a 5-min job takes 10 min)')
+  expect(slowdown(300, 10)).toBe('2,900% slower (a 5-min job takes 150 min)')
+  expect(slowdown(5, 10)).toBe('full speed')
 })
 
 test('a Docker gate is credited to the session that ran it', async () => {
