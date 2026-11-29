@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `d95334c` (v0.1.8)
+Last mod commit checked: `6aa5a5d` (v0.1.9)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Last mod commit checked: `d95334c` (v0.1.8)
 | `formatLoad`, `pct` | `register.tsx` | `Logic.swift` | done |
 | Panel header: load, verdict, slowdown; 5/15 min on their own dim line (v0.1.4) | `register.tsx` Pane | `PanelView.swift` | done |
 | `explain(cores)`: static definition and what the core count means (v0.1.4) | `sample.ts` | `Logic.swift` | done |
-| `slowdown()` → headline + optional example, verdict colour: "No slowdown" or "N% slower" in the header row; "(a 5-min job takes M min)" on its own regular-weight line below, only when overloaded (v0.1.5, badd104) | `sample.ts`, `register.tsx` | `Logic.swift`, `PanelView.swift` | done |
+| `slowdown()` → headline + optional example, verdict colour: "No slowdown" or "N% slower" in the header row; "(a 5-min job takes M min)" on its own dim line below (v0.1.9, 6aa5a5d), only when overloaded (v0.1.5, badd104) | `sample.ts`, `register.tsx` | `Logic.swift`, `PanelView.swift` | done |
 | CPU · GPU · Memory free · cores · running line | `register.tsx` Pane | `PanelView.swift` | done |
 | Half-hour chart with dashed cores line | `register.tsx` `chart` | `ChartView.swift` | done |
 | Small chart beside the ponytail band | `register.tsx` | — | n/a |
@@ -39,5 +39,5 @@ Last mod commit checked: `d95334c` (v0.1.8)
 | Live headline load from `getloadavg()` | — | `Store.swift` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | done |
 | Quit button, no Dock icon | — | `MachineLoadApp.swift` | done (Swift only) |
-| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10), right-aligned in the header row, or on its own left-aligned row when too narrow (v0.1.7 f0cc6ee, v0.1.8 d95334c; ViewThatFits); `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
+| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10), always right-aligned in the header row (Michael's call; the window's 520 pt minimum keeps it visible; the mod's narrow-width wrap from v0.1.8 is not mirrored); `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
 | Details hint "ready after the next sample" | register.tsx, v0.1.6 | PanelView | done |

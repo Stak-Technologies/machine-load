@@ -22,12 +22,9 @@ struct PanelView: View {
                 }
                 .fixedSize()
                 .help("Shared with the machine-load mod and every Claude Code session")
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .lastTextBaseline) { loadRow.fixedSize(); Spacer(); refreshPicker }
-                    VStack(alignment: .leading, spacing: 8) { loadRow; refreshPicker }
-                }
+                HStack(alignment: .lastTextBaseline) { loadRow; Spacer(minLength: 8); refreshPicker }
                 if let example = slow.example {
-                    Text(verbatim: example).monospacedDigit().foregroundStyle(mood.tone.color)
+                    Text(verbatim: example).monospacedDigit().foregroundStyle(.secondary)
                 }
                 Text(verbatim: "5 min \(formatLoad(head.load5)) · 15 min \(formatLoad(head.load15))").monospacedDigit().foregroundStyle(.secondary)
                 Text(verbatim: explain(head.cores)).fixedSize(horizontal: false, vertical: true)
