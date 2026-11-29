@@ -258,7 +258,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Box flexDirection="row" alignItems="flex-end" gap={1}>
+        <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" gap={1}>
           <Text size="title" weight="semibold" tabular color={mood.tone}>
             {number}
           </Text>
@@ -268,6 +268,17 @@ export const register: Register = on => {
           <Text weight="medium" color={mood.tone} tabular>
             {slow.headline}
           </Text>
+          {Select && (
+            <Box flexGrow={1} justifyContent="flex-end">
+              <Select
+                key="refresh"
+                label="Refresh every"
+                options={REFRESH_CHOICES.map(n => ({ value: String(n), label: `${n} s` }))}
+                value={String(await read($, refreshSeconds))}
+                onSelect={(value: string) => void saveRefreshSeconds($, Number(value))}
+              />
+            </Box>
+          )}
         </Box>
         {slow.example && (
           <Text color={mood.tone} tabular>
@@ -302,15 +313,6 @@ export const register: Register = on => {
         />
         {isOpen && snap.cpuPct === null && <Text dimColor>Measuring per-program use; ready after the next sample.</Text>}
         {isOpen && snap.cpuPct !== null && details($, elements, snap, await read($, view))}
-        {Select && (
-          <Select
-            key="refresh"
-            label="Refresh every"
-            options={REFRESH_CHOICES.map(n => ({ value: String(n), label: `${n} s` }))}
-            value={String(await read($, refreshSeconds))}
-            onSelect={(value: string) => void saveRefreshSeconds($, Number(value))}
-          />
-        )}
         {isOpen && (
           <Text size="caption" dimColor>
             CPU % is a share of one core (100% = one core fully busy; {snap.cores * 100}% = the whole Mac). Docker rows
