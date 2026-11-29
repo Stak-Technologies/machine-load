@@ -70,6 +70,8 @@ test('cpu comes from the time delta and work is credited to its session', async 
   expect(jest?.label).toBe('Jest test runner')
   expect(jest?.ageSec).toBe(65)
   expect(explain(25, 10).includes('2.5×')).toBe(true)
+  expect(explain(300, 10).includes('a 5-minute job takes about 150 minutes')).toBe(true)
+  expect(explain(5, 10).includes('full speed')).toBe(true)
 })
 
 test('a Docker gate is credited to the session that ran it', async () => {
