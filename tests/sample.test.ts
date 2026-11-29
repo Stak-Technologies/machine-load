@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, explain, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuTime } from '../hooks/sample'
+import { arrange, buildSnapshot, describe, explain, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuTime, parseRefreshSeconds } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -179,4 +179,13 @@ test('a timed-out sysctl or ps is not a sample, so load never drops to 0', async
   expect(isUsableSample(ps, '{ 334.13 213.05 140.70 }\n10')).toBe(true)
   expect(isUsableSample(ps, '')).toBe(false)
   expect(isUsableSample('', '{ 1.0 1.0 1.0 }\n10')).toBe(false)
+})
+
+test('the shared refresh setting accepts only 5, 10, 30 or 60 seconds', async () => {
+  expect(parseRefreshSeconds('{"refreshSeconds": 30}')).toBe(30)
+  expect(parseRefreshSeconds('{"refreshSeconds": 60}')).toBe(60)
+  expect(parseRefreshSeconds('{"refreshSeconds": 7}')).toBe(10)
+  expect(parseRefreshSeconds('{"refreshSeconds": "30"}')).toBe(10)
+  expect(parseRefreshSeconds('')).toBe(10)
+  expect(parseRefreshSeconds('not json')).toBe(10)
 })

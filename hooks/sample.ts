@@ -68,6 +68,19 @@ export function parsePs(stdout: string): PsRow[] {
     }))
 }
 
+export const REFRESH_CHOICES = [5, 10, 30, 60] as const
+export const DEFAULT_REFRESH_SECONDS = 10
+
+// Shared with the macOS app through ~/.claude/state/machine-load-settings.json; anything unreadable falls back to 10.
+export function parseRefreshSeconds(text: string): number {
+  try {
+    const value = JSON.parse(text)?.refreshSeconds
+    return (REFRESH_CHOICES as readonly number[]).includes(value) ? value : DEFAULT_REFRESH_SECONDS
+  } catch {
+    return DEFAULT_REFRESH_SECONDS
+  }
+}
+
 // Under heavy load `sysctl` or `ps` can time out and answer nothing; a sample built from that would read as load 0.
 export function isUsableSample(ps: string, loadavg: string): boolean {
   return parseLoad(loadavg).loads.length === 3 && parsePs(ps).length > 0

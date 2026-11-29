@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { Snapshot } from '../types'
-import { ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, verdict } from './sample'
+import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, verdict } from './sample'
 import type { DockerInput, SessionInfo } from './sample'
 import { DEMO_SNAPSHOT } from './demo'
 import { details } from './details'
@@ -10,12 +10,14 @@ import { DEFAULT_VIEW, openSorted } from './state'
 
 const PLUGIN = 'machine-load'
 const PANE = 'machine-load'
-const TICK_MS = 10_000
+// Ticks are cheap reads of the shared file; a full sample runs only once it is older than the chosen refresh interval.
+const TICK_MS = 5_000
 // The tag declines a snapshot an earlier version stored in another shape; change it when Snapshot changes.
 const snapshot = atom({ plugin: 'machine-load', key: 'snapshot' } as const, null, { shape: 'snapshot-2' })
 const view = atom({ plugin: 'machine-load', key: 'view' } as const, DEFAULT_VIEW)
 const isDemo = atom({ plugin: 'machine-load', key: 'isDemo' } as const, false)
 const isDetailsOpen = atom({ plugin: 'machine-load', key: 'isDetailsOpen' } as const, false)
+const refreshSeconds = atom({ plugin: 'machine-load', key: 'refreshSeconds' } as const, DEFAULT_REFRESH_SECONDS)
 
 type Shared = { snapshot: Snapshot; cpuSec: Record<string, number> }
 
@@ -41,6 +43,8 @@ async function tick($: Engine) {
     home ||= await run($, ['sh', '-c', 'printf %s "$HOME"'])
     const file = `${home}/.claude/state/machine-load-v2.json`
     const at = await $.clock.now()
+    const seconds = parseRefreshSeconds(await $.fs.read(settingsFile()).catch(() => ''))
+    if (seconds !== (await read($, refreshSeconds))) await update($, refreshSeconds, () => seconds)
     let shared: Shared | null = null
     try {
       shared = JSON.parse(await $.fs.read(file)) as Shared
@@ -48,7 +52,7 @@ async function tick($: Engine) {
       shared = null
     }
     if (shared && !Array.isArray(shared.snapshot?.sections)) shared = null
-    if (shared && at - shared.snapshot.at < TICK_MS - 1000) {
+    if (shared && at - shared.snapshot.at < seconds * 1000 - 1000) {
       await update($, snapshot, () => shared!.snapshot)
       return
     }
@@ -139,6 +143,17 @@ async function tick($: Engine) {
   } finally {
     isTicking = false
   }
+}
+
+const settingsFile = () => `${home}/.claude/state/machine-load-settings.json`
+
+async function saveRefreshSeconds($: Engine, seconds: number) {
+  await update($, refreshSeconds, () => seconds)
+  if (!home) return
+  const file = settingsFile()
+  const temp = `${file}.${await $.clock.now()}.tmp`
+  await $.fs.write(temp, JSON.stringify({ refreshSeconds: seconds }))
+  await run($, ['mv', '-f', temp, file])
 }
 
 async function readDocker($: Engine): Promise<DockerInput | null> {
@@ -238,6 +253,7 @@ export const register: Register = on => {
     }
 
     const isOpen = await read($, isDetailsOpen)
+    const { Select } = elements as typeof elements & { Select?: any }
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -278,8 +294,17 @@ export const register: Register = on => {
             if (willOpen) await update($, view, openSorted)
           }}
         />
-        {isOpen && snap.cpuPct === null && <Text dimColor>Measuring per-program use; ready in about 10 seconds.</Text>}
+        {isOpen && snap.cpuPct === null && <Text dimColor>Measuring per-program use; ready after the next sample.</Text>}
         {isOpen && snap.cpuPct !== null && details($, elements, snap, await read($, view))}
+        {Select && (
+          <Select
+            key="refresh"
+            label="Refresh every"
+            options={REFRESH_CHOICES.map(n => ({ value: String(n), label: `${n} s` }))}
+            value={String(await read($, refreshSeconds))}
+            onSelect={(value: string) => void saveRefreshSeconds($, Number(value))}
+          />
+        )}
         {isOpen && (
           <Text size="caption" dimColor>
             CPU % is a share of one core (100% = one core fully busy; {snap.cores * 100}% = the whole Mac). Docker rows
