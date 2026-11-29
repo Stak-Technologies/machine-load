@@ -20,12 +20,11 @@ struct PanelView: View {
                 }
                 .fixedSize()
                 .help("How often to measure. Shared with the machine-load mod and every Claude Code session")
-                // Narrowing steps: drop the picker first, then move "% slower" under the number.
+                // Michael's narrowing rule: when "% slower" would meet the picker, the picker loses its label and "% slower" moves under the number.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; slower; Spacer(minLength: 8); refreshPicker }
-                    HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; slower }
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .lastTextBaseline, spacing: 8) { number; word }
+                        HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; Spacer(minLength: 8); refreshPicker.labelsHidden() }
                         slower
                     }
                 }
