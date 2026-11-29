@@ -12,17 +12,23 @@ struct PanelView: View {
             if let head = store.headline {
                 let mood = verdict(head.load1, head.cores)
                 let slow = slowdown(head.load1, head.cores)
-                let loadRow = HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
-                    Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
-                    Text(verbatim: slow.headline).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
-                }
-                let refreshPicker = Picker("Refresh every", selection: $store.refreshSeconds) {
+                let number = Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
+                let word = Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
+                let slower = Text(verbatim: slow.headline).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
+                let refreshPicker = Picker("Refresh", selection: $store.refreshSeconds) {
                     ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
                 }
                 .fixedSize()
-                .help("Shared with the machine-load mod and every Claude Code session")
-                HStack(alignment: .lastTextBaseline) { loadRow; Spacer(minLength: 8); refreshPicker }
+                .help("How often to measure. Shared with the machine-load mod and every Claude Code session")
+                // Narrowing steps: drop the picker first, then move "% slower" under the number.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; slower; Spacer(minLength: 8); refreshPicker }
+                    HStack(alignment: .lastTextBaseline, spacing: 8) { number; word; slower }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .lastTextBaseline, spacing: 8) { number; word }
+                        slower
+                    }
+                }
                 if let example = slow.example {
                     Text(verbatim: example).monospacedDigit().foregroundStyle(.secondary)
                 }
@@ -76,7 +82,7 @@ struct PanelView: View {
         }
         .padding(14)
         .frame(width: isWindow ? nil : 620, alignment: .topLeading)
-        .frame(minWidth: isWindow ? 520 : nil, maxWidth: .infinity, maxHeight: isWindow ? .infinity : nil, alignment: .topLeading)
+        .frame(minWidth: isWindow ? 370 : nil, maxWidth: .infinity, maxHeight: isWindow ? .infinity : nil, alignment: .topLeading)
         .onAppear { if store.isDetailsOpen { store.view.openSorted() } }
     }
 }

@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `6aa5a5d` (v0.1.9)
+Last mod commit checked: `02b92be` (v0.1.10)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -39,5 +39,5 @@ Last mod commit checked: `6aa5a5d` (v0.1.9)
 | Live headline load from `getloadavg()` | — | `Store.swift` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | done |
 | Quit button, no Dock icon | — | `MachineLoadApp.swift` | done (Swift only) |
-| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10), always right-aligned in the header row (Michael's call; the window's 520 pt minimum keeps it visible; the mod's narrow-width wrap from v0.1.8 is not mirrored); `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
+| Refresh interval setting: "Refresh every" picker (5/10/30/60 s, default 10), labelled "Refresh" (v0.1.10, 02b92be), right-aligned in the header row; app-only narrowing (Michael): hide the picker, then move "% slower" under the number (ViewThatFits; window minimum 370 pt, set by the 340 pt chart); `~/.claude/state/machine-load-settings.json` `{"refreshSeconds": N}`, anything else means 10 | `parseRefreshSeconds`, `saveRefreshSeconds` (hooks/sample.ts, register.tsx), v0.1.6 | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView; app-only stale rule max(30 s, 3 × interval) | done |
 | Details hint "ready after the next sample" | register.tsx, v0.1.6 | PanelView | done |
