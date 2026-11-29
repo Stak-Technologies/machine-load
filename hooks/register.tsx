@@ -283,7 +283,7 @@ export const register: Register = on => {
           )}
         </Box>
         {slow.example && (
-          <Text color={mood.tone} tabular>
+          <Text dimColor tabular>
             {slow.example}
           </Text>
         )}
