@@ -17,12 +17,6 @@ const snapshot = atom({ plugin: 'machine-load', key: 'snapshot' } as const, null
 const view = atom({ plugin: 'machine-load', key: 'view' } as const, DEFAULT_VIEW)
 const isDemo = atom({ plugin: 'machine-load', key: 'isDemo' } as const, false)
 const isDetailsOpen = atom({ plugin: 'machine-load', key: 'isDetailsOpen' } as const, false)
-// Header slots are sized for a worst case (a three-digit load, the longest word, a four-digit percent) so items drop out at the same panel width whatever the current values are.
-const WIDEST_NUMBER = '300.0'
-const WIDEST_WORD = 'Overloaded'
-const WIDEST_SLOWDOWN = '2,900% slower'
-// shortcut: title text is assumed about twice body width; tune if the number clips or leaves a gap.
-const TITLE_SCALE = 2
 const refreshSeconds = atom({ plugin: 'machine-load', key: 'refreshSeconds' } as const, DEFAULT_REFRESH_SECONDS)
 
 type Shared = { snapshot: Snapshot; cpuSec: Record<string, number> }
@@ -264,23 +258,17 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        {/* Panes are never told their width, so the row is capped at one line and whatever wraps (Refresh first, then the slowdown) is clipped away. */}
-        <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" columnGap={1} height={2} overflow="hidden">
-          <Box minWidth={WIDEST_NUMBER.length * TITLE_SCALE} flexShrink={0}>
-            <Text size="title" weight="semibold" tabular color={mood.tone}>
-              {number}
-            </Text>
-          </Box>
-          <Box minWidth={WIDEST_WORD.length} flexShrink={0}>
-            <Text weight="medium" color={mood.tone}>
-              {mood.word}
-            </Text>
-          </Box>
-          <Box minWidth={WIDEST_SLOWDOWN.length} flexShrink={0}>
-            <Text weight="medium" color={mood.tone} tabular>
-              {slow.headline}
-            </Text>
-          </Box>
+        <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" gap={1}>
+          <Text size="title" weight="semibold" tabular color={mood.tone}>
+            {number}
+          </Text>
+          <Text weight="medium" color={mood.tone}>
+            {mood.word}
+          </Text>
+          <Text weight="medium" color={mood.tone} tabular>
+            {slow.headline}
+          </Text>
+          {/* A zero-width spacer, not a right-aligned wrapper: when the row wraps the spacer stays behind, so the dropdown starts its new row on the left. */}
           {Select && <Box flexGrow={1} />}
           {Select && (
             <Box>
