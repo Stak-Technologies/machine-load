@@ -274,7 +274,7 @@ export const register: Register = on => {
             <Box>
               <Select
                 key="refresh"
-                label="Refresh every"
+                label="Refresh"
                 options={REFRESH_CHOICES.map(n => ({ value: String(n), label: `${n} s` }))}
                 value={String(await read($, refreshSeconds))}
                 onSelect={(value: string) => void saveRefreshSeconds($, Number(value))}
