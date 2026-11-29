@@ -258,20 +258,21 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" gap={1}>
-          <Text size="title" weight="semibold" tabular color={mood.tone}>
-            {number}
-          </Text>
-          <Text weight="medium" color={mood.tone}>
-            {mood.word}
-          </Text>
-          <Text weight="medium" color={mood.tone} tabular>
-            {slow.headline}
-          </Text>
-          {/* A zero-width spacer, not a right-aligned wrapper: when the row wraps the spacer stays behind, so the dropdown starts its new row on the left. */}
-          {Select && <Box flexGrow={1} />}
+        <Box flexDirection="row" alignItems="flex-start" gap={1}>
+          {/* The readout wraps inside its own box, so when it runs into the dropdown the slowdown drops under the number while the dropdown stays put. */}
+          <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" columnGap={1} flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text size="title" weight="semibold" tabular color={mood.tone}>
+              {number}
+            </Text>
+            <Text weight="medium" color={mood.tone}>
+              {mood.word}
+            </Text>
+            <Text weight="medium" color={mood.tone} tabular>
+              {slow.headline}
+            </Text>
+          </Box>
           {Select && (
-            <Box>
+            <Box flexShrink={0}>
               <Select
                 key="refresh"
                 label="Refresh"
