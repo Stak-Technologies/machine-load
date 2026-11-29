@@ -39,4 +39,4 @@ Last mod commit checked: `3ba732d` (v0.1.5)
 | Live headline load from `getloadavg()` | — | `Store.swift` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | done |
 | Quit button, no Dock icon | — | `MachineLoadApp.swift` | done (Swift only) |
-| Refresh interval setting (5/10/30/60 s, shared, remembered) | — | — | proposed, waiting for Michael |
+| Refresh interval setting (5/10/30/60 s, default 10, shared and remembered in `~/.claude/state/machine-load-settings.json`; stale after max(30 s, 3 × interval)) | proposed to the mod session | `Settings` (Model.swift), `Store.refreshSeconds`, picker in PanelView | done in Swift; mod side pending |

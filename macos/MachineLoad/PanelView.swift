@@ -53,6 +53,11 @@ struct PanelView: View {
             HStack {
                 Toggle("Demo data", isOn: $store.isDemo).toggleStyle(.checkbox)
                     .help("Made-up sessions, safe for screenshots")
+                Picker("Refresh every", selection: $store.refreshSeconds) {
+                    ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
+                }
+                .fixedSize()
+                .help("Shared with the machine-load mod and every Claude Code session")
                 Spacer()
                 if !isWindow {
                     Button("Keep open") {

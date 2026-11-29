@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class Store {
     static let fileURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-v2.json")
-    static let staleAfterMs: Double = 30_000
+    static let settingsURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-settings.json")
 
     /// The last snapshot the mod wrote, however old.
     private(set) var file: Snapshot?
@@ -13,6 +13,15 @@ final class Store {
     private(set) var now = Date()
     var isDemo = UserDefaults.standard.bool(forKey: "isDemo") {
         didSet { UserDefaults.standard.set(isDemo, forKey: "isDemo") }
+    }
+    /// Shared with the mod and other sessions; changing it here writes the shared file.
+    var refreshSeconds = Settings.refreshSeconds(try? Data(contentsOf: Store.settingsURL)) {
+        didSet {
+            guard refreshSeconds != oldValue else { return }
+            try? FileManager.default.createDirectory(at: Self.settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Settings.encode(refreshSeconds: refreshSeconds).write(to: Self.settingsURL, options: .atomic)
+            schedule()
+        }
     }
     var isDetailsOpen = false
     var view = ViewState()
@@ -22,8 +31,13 @@ final class Store {
 
     init() {
         refresh()
-        // The mod writes every 10 s by write-then-rename, which a file watcher would lose track of, so this polls.
-        let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+        schedule()
+    }
+
+    /// The mod writes by write-then-rename, which a file watcher would lose track of, so this polls.
+    private func schedule() {
+        timer?.invalidate()
+        let timer = Timer(timeInterval: TimeInterval(refreshSeconds), repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -32,6 +46,8 @@ final class Store {
 
     func refresh() {
         now = Date()
+        let shared = Settings.refreshSeconds(try? Data(contentsOf: Self.settingsURL))
+        if shared != refreshSeconds { refreshSeconds = shared }
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) == 3 { live = (loads[0], loads[1], loads[2]) }
         if let data = try? Data(contentsOf: Self.fileURL), let snap = SharedFile.decode(data) { file = snap }
@@ -51,7 +67,7 @@ final class Store {
     var staleSeconds: Double? {
         guard !isDemo, let file else { return nil }
         let ageMs = now.timeIntervalSince1970 * 1000 - file.at
-        return ageMs > Self.staleAfterMs ? ageMs / 1000 : nil
+        return ageMs > Settings.staleAfterMs(refreshSeconds) ? ageMs / 1000 : nil
     }
 
     func openDetails() {

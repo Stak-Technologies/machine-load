@@ -78,3 +78,25 @@ enum Demo {
         return snap
     }()
 }
+
+/// `~/.claude/state/machine-load-settings.json`, shared with the mod so every session refreshes at the same pace.
+enum Settings {
+    static let refreshChoices = [5, 10, 30, 60]
+    static let defaultRefresh = 10
+
+    static func refreshSeconds(_ data: Data?) -> Int {
+        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let seconds = object["refreshSeconds"] as? Int, refreshChoices.contains(seconds)
+        else { return defaultRefresh }
+        return seconds
+    }
+
+    static func encode(refreshSeconds: Int) -> Data {
+        Data(#"{"refreshSeconds":\#(refreshSeconds)}"#.utf8)
+    }
+
+    /// Three missed writes, but never under 30 s, so slow refreshes don't read as stale.
+    static func staleAfterMs(_ refreshSeconds: Int) -> Double {
+        Double(max(30, 3 * refreshSeconds)) * 1000
+    }
+}

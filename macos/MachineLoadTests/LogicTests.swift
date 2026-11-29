@@ -64,3 +64,13 @@ import Testing
     #expect(SharedFile.decode(Data(#"{"snapshot":{"at":1,"load1":1}}"#.utf8)) == nil)
     #expect(SharedFile.decode(Data(#"{"cpuSec":{},"snapshot":\#(String(data: try JSONEncoder().encode(snap), encoding: .utf8)!)}"#.utf8)) == snap)
 }
+
+@Test func refreshSetting() {
+    #expect(Settings.refreshSeconds(nil) == 10)
+    #expect(Settings.refreshSeconds(Data("not json".utf8)) == 10)
+    #expect(Settings.refreshSeconds(Data(#"{"refreshSeconds":7}"#.utf8)) == 10)
+    #expect(Settings.refreshSeconds(Data(#"{"refreshSeconds":30,"other":1}"#.utf8)) == 30)
+    #expect(Settings.refreshSeconds(Settings.encode(refreshSeconds: 60)) == 60)
+    #expect(Settings.staleAfterMs(5) == 30_000)
+    #expect(Settings.staleAfterMs(60) == 180_000)
+}
