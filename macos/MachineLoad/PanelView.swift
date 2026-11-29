@@ -12,16 +12,19 @@ struct PanelView: View {
             if let head = store.headline {
                 let mood = verdict(head.load1, head.cores)
                 let slow = slowdown(head.load1, head.cores)
-                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                let loadRow = HStack(alignment: .lastTextBaseline, spacing: 8) {
                     Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
                     Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
                     Text(verbatim: slow.headline).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
-                    Spacer()
-                    Picker("Refresh every", selection: $store.refreshSeconds) {
-                        ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
-                    }
-                    .fixedSize()
-                    .help("Shared with the machine-load mod and every Claude Code session")
+                }
+                let refreshPicker = Picker("Refresh every", selection: $store.refreshSeconds) {
+                    ForEach(Settings.refreshChoices, id: \.self) { Text(verbatim: "\($0) s").tag($0) }
+                }
+                .fixedSize()
+                .help("Shared with the machine-load mod and every Claude Code session")
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .lastTextBaseline) { loadRow.fixedSize(); Spacer(); refreshPicker }
+                    VStack(alignment: .leading, spacing: 8) { loadRow; refreshPicker }
                 }
                 if let example = slow.example {
                     Text(verbatim: example).monospacedDigit().foregroundStyle(mood.tone.color)
