@@ -268,8 +268,10 @@ export const register: Register = on => {
           <Text weight="medium" color={mood.tone} tabular>
             {slow.headline}
           </Text>
+          {/* A zero-width spacer, not a right-aligned wrapper: when the row wraps the spacer stays behind, so the dropdown starts its new row on the left. */}
+          {Select && <Box flexGrow={1} />}
           {Select && (
-            <Box flexGrow={1} justifyContent="flex-end">
+            <Box>
               <Select
                 key="refresh"
                 label="Refresh every"
