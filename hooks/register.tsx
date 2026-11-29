@@ -258,7 +258,8 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" gap={1}>
+        {/* Panes are never told their width, so the row is capped at one line and whatever wraps (Refresh first, then the slowdown) is clipped away. */}
+        <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" columnGap={1} height={2} overflow="hidden">
           <Text size="title" weight="semibold" tabular color={mood.tone}>
             {number}
           </Text>
@@ -268,7 +269,6 @@ export const register: Register = on => {
           <Text weight="medium" color={mood.tone} tabular>
             {slow.headline}
           </Text>
-          {/* A zero-width spacer, not a right-aligned wrapper: when the row wraps the spacer stays behind, so the dropdown starts its new row on the left. */}
           {Select && <Box flexGrow={1} />}
           {Select && (
             <Box>
