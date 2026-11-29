@@ -5,7 +5,7 @@ sides is drift.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `acf222d` (v0.1.6)
+Last mod commit checked: `badd104` (v0.1.6)
 
 | Feature | Mod (file) | Swift (file) | Status |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Last mod commit checked: `acf222d` (v0.1.6)
 | `formatLoad`, `pct` | `register.tsx` | `Logic.swift` | done |
 | Panel header: load, verdict, slowdown; 5/15 min on their own dim line (v0.1.4) | `register.tsx` Pane | `PanelView.swift` | done |
 | `explain(cores)`: static definition and what the core count means (v0.1.4) | `sample.ts` | `Logic.swift` | done |
-| `slowdown()` in the header, verdict colour: "No slowdown" or "N% slower (a 5-min job takes M min)" (v0.1.5) | `sample.ts`, `register.tsx` | `Logic.swift`, `PanelView.swift` | done |
+| `slowdown()` → headline + optional example, verdict colour: "No slowdown" or "N% slower" in the header row; "(a 5-min job takes M min)" on its own regular-weight line below, only when overloaded (v0.1.5, badd104) | `sample.ts`, `register.tsx` | `Logic.swift`, `PanelView.swift` | done |
 | CPU · GPU · Memory free · cores · running line | `register.tsx` Pane | `PanelView.swift` | done |
 | Half-hour chart with dashed cores line | `register.tsx` `chart` | `ChartView.swift` | done |
 | Small chart beside the ponytail band | `register.tsx` | — | n/a |

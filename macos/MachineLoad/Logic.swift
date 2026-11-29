@@ -36,11 +36,11 @@ func explain(_ cores: Int) -> String {
 }
 
 // shortcut: assumes processor-bound work sharing the cores evenly; disk- or network-bound work slows less.
-func slowdown(_ load: Double, _ cores: Int) -> String {
-    if load <= Double(cores) { return "No slowdown" }
+func slowdown(_ load: Double, _ cores: Int) -> (headline: String, example: String?) {
+    if load <= Double(cores) { return ("No slowdown", nil) }
     let factor = load / Double(cores)
     let percent = jsRound((factor - 1) * 100).formatted(.number.locale(Locale(identifier: "en_US")))
-    return "\(percent)% slower (a 5-min job takes \(jsRound(5 * factor)) min)"
+    return ("\(percent)% slower", "(a 5-min job takes \(jsRound(5 * factor)) min)")
 }
 
 func formatAge(_ seconds: Double?) -> String {

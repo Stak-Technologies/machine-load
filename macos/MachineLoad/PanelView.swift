@@ -11,10 +11,14 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let head = store.headline {
                 let mood = verdict(head.load1, head.cores)
+                let slow = slowdown(head.load1, head.cores)
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
                     Text(verbatim: formatLoad(head.load1)).font(.title.weight(.semibold)).monospacedDigit().foregroundStyle(mood.tone.color)
                     Text(mood.word).fontWeight(.medium).foregroundStyle(mood.tone.color)
-                    Text(verbatim: slowdown(head.load1, head.cores)).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
+                    Text(verbatim: slow.headline).fontWeight(.medium).monospacedDigit().foregroundStyle(mood.tone.color)
+                }
+                if let example = slow.example {
+                    Text(verbatim: example).monospacedDigit().foregroundStyle(mood.tone.color)
                 }
                 Text(verbatim: "5 min \(formatLoad(head.load5)) · 15 min \(formatLoad(head.load15))").monospacedDigit().foregroundStyle(.secondary)
                 Text(verbatim: explain(head.cores)).fixedSize(horizontal: false, vertical: true)

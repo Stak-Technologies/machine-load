@@ -24,11 +24,11 @@ import Testing
 
 @Test func explainAndSlowdownWording() {
     #expect(explain(10) == "Load is how many tasks want the processor at once, averaged over the last minute. Your Mac has 10 cores: up to 10 runs at full speed, and 20 means everything takes twice as long.")
-    #expect(slowdown(20, 10) == "100% slower (a 5-min job takes 10 min)")
-    #expect(slowdown(300, 10) == "2,900% slower (a 5-min job takes 150 min)")
-    #expect(slowdown(27.4, 10) == "174% slower (a 5-min job takes 14 min)")
-    #expect(slowdown(10, 10) == "No slowdown")
-    #expect(slowdown(5, 10) == "No slowdown")
+    #expect(slowdown(20, 10) == ("100% slower", "(a 5-min job takes 10 min)"))
+    #expect(slowdown(300, 10) == ("2,900% slower", "(a 5-min job takes 150 min)"))
+    #expect(slowdown(27.4, 10) == ("174% slower", "(a 5-min job takes 14 min)"))
+    #expect(slowdown(10, 10) == ("No slowdown", nil))
+    #expect(slowdown(5, 10) == ("No slowdown", nil))
 }
 
 @Test func ages() {
