@@ -1,0 +1,97 @@
+import Testing
+@testable import MachineLoad
+
+// Same snapshot as tests/details.test.tsx in the mod, so both sides are checked against the same inputs.
+private func row(_ key: String, _ label: String, _ cpu: Double, containers: [ContainerRow] = []) -> ProcRow {
+    ProcRow(key: key, pid: 1, label: label, folder: nil, cpu: cpu, memMb: 10, ageSec: 60, containers: containers)
+}
+
+private let gate = ContainerRow(key: "c1", label: "CI gate (acme-backend)", branch: "feature/billing", step: "jobs: unit",
+                                cpu: 150, memMb: 2048, ageSec: 3600, owner: "Billing API", folder: "acme-backend-billing")
+
+private let snap = Snapshot(
+    at: 1, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, gpuPct: 10, memFreePct: 60, runnable: 20,
+    sections: [
+        LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
+            LoadGroup(key: "s1", title: "Billing API", cpu: 60, procs: [row("p1", "Jest test worker", 60)], containers: [gate]),
+            LoadGroup(key: "s2", title: "Mobile release", cpu: 30, procs: [row("p2", "Next.js dev server", 30)], containers: []),
+        ]),
+        LoadSection(key: "system", title: "Mac apps and system", cpu: 300, groups: [
+            LoadGroup(key: "system", title: "Mac apps and system", cpu: 300,
+                      procs: [row("p3", "Docker Linux VM (all containers)", 300, containers: [gate])], containers: []),
+        ]),
+    ],
+    history: []
+)
+
+private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
+
+@Test func defaultViewSortsByCpuWithSystemCollapsed() {
+    var view = ViewState()
+    view.openSorted()
+    let lines = LineBuilder().build(snap, view)
+    let n = names(lines)
+    #expect(n.firstIndex(of: "Billing API")! < n.firstIndex(of: "Mobile release")!)
+    #expect(n.contains("Mac apps and system (1)"))
+    #expect(!n.contains("Docker Linux VM (all containers)"))
+    #expect(lines.first { $0.id == "s1/c1" }?.sub == "feature/billing · jobs: unit · in Docker")
+}
+
+@Test func collapsingAndSearching() {
+    var view = ViewState()
+    let builder = LineBuilder()
+    view.toggle(.collapsed, "s1")
+    #expect(!names(builder.build(snap, view)).contains("Jest test worker"))
+
+    view.query = "mobile release"
+    let found = names(builder.build(snap, view))
+    #expect(found.contains("Mobile release"))
+    #expect(!found.contains { $0.contains("Billing API") })
+
+    view.query = "feature/billing"
+    let gateLines = builder.build(snap, view).filter { $0.name == "CI gate (acme-backend)" }
+    #expect(gateLines.contains { $0.sub?.contains("from Billing API") == true })
+}
+
+@Test func expandAllThenCollapseAll() {
+    var view = ViewState()
+    #expect(!view.isAllOpen(snap))
+    view.toggleAll(snap)
+    #expect(view.isAllOpen(snap))
+    let open = LineBuilder().build(snap, view)
+    #expect(open.contains { $0.id == "p3/c1" })
+    view.toggleAll(snap)
+    #expect(names(LineBuilder().build(snap, view)) == ["Claude sessions (2)", "Mac apps and system (1)"])
+}
+
+@Test func rowIdsAreUniqueWhenAContainerShowsTwice() {
+    var view = ViewState()
+    view.toggleAll(snap)
+    let ids = LineBuilder().build(snap, view).map(\.id)
+    #expect(Set(ids).count == ids.count)
+}
+
+@Test func rowsHoldStillUntilAHeaderPress() {
+    let builder = LineBuilder()
+    var view = ViewState()
+    _ = builder.build(snap, view)
+    let swapped = Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, gpuPct: nil, memFreePct: nil, runnable: 1,
+                           sections: [LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
+                               LoadGroup(key: "s1", title: "Billing API", cpu: 5, procs: [], containers: []),
+                               LoadGroup(key: "s2", title: "Mobile release", cpu: 80, procs: [], containers: []),
+                           ])], history: [])
+    #expect(names(builder.build(swapped, view)).prefix(3) == ["Claude sessions (2)", "Billing API", "Mobile release"])
+    view.pressHeader(.cpu)
+    view.pressHeader(.cpu)
+    #expect(names(builder.build(swapped, view)).prefix(3) == ["Claude sessions (2)", "Mobile release", "Billing API"])
+}
+
+@Test func headerPressDirections() {
+    var view = ViewState()
+    view.pressHeader(.name)
+    #expect(view.column == .name && !view.isDescending)
+    view.pressHeader(.name)
+    #expect(view.isDescending)
+    view.pressHeader(.mem)
+    #expect(view.column == .mem && view.isDescending)
+}

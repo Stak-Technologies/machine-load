@@ -33,6 +33,22 @@ In Claude Code, type:
 
 Answer `y` to add the marketplace, then pick a scope. The chip appears above the prompt in new sessions, and `/load` opens the panel.
 
+## Mac menu bar app
+
+The same panel and table also come as a native macOS menu bar app, so you can keep the view open outside Claude Code. It reads the data the mod writes, so keep the mod installed and at least one Claude Code session open.
+
+There is no download yet. You build it with Xcode (macOS 14 or newer):
+
+```
+git clone https://github.com/Stak-Technologies/machine-load.git
+cd machine-load/macos
+xcodebuild -project MachineLoad.xcodeproj -scheme MachineLoad -configuration Release -derivedDataPath build build
+cp -R build/Build/Products/Release/MachineLoad.app /Applications/
+open /Applications/MachineLoad.app
+```
+
+The load number appears in the menu bar; click it for the panel. See [macos/README.md](macos/README.md) for details.
+
 ## How work is traced to a session
 
 In order:

@@ -1,0 +1,45 @@
+# Source of the Xcode project: run `xcodegen` here after adding or removing files; never edit the project in Xcode.
+name: MachineLoad
+options:
+  bundleIdPrefix: com.stak
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+targets:
+  MachineLoad:
+    type: application
+    platform: macOS
+    sources: [MachineLoad]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stak.machine-load
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Machine Load
+        INFOPLIST_KEY_NSHumanReadableCopyright: "MIT License, Stak Technologies"
+  MachineLoadTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [MachineLoadTests]
+    dependencies:
+      - target: MachineLoad
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.stak.machine-load.tests
+schemes:
+  MachineLoad:
+    build:
+      targets:
+        MachineLoad: all
+    run:
+      config: Debug
+    test:
+      targets: [MachineLoadTests]
