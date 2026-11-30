@@ -30,7 +30,7 @@ final class PanelUITests: XCTestCase {
         return (element.value as? String) ?? element.label
     }
 
-    private var table: XCUIElement { app.tables["table"] }
+    private var table: XCUIElement { app.outlines["table"] }
 
     private func openDetails() {
         app.buttons["detailsToggle"].click()
@@ -66,26 +66,25 @@ final class PanelUITests: XCTestCase {
         XCTAssertEqual(text("slowdownExample"), "(a 5-min job takes 14 min)")
         XCTAssertEqual(text("loadAverages"), "5 min 21.8 · 15 min 14.2")
         XCTAssertTrue(text("resources").hasPrefix("CPU 78% · GPU 12% · Memory free 31% · 10 cores"))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Load is how many tasks'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Load is how many tasks'")).firstMatch.exists)
         XCTAssertTrue(app.descendants(matching: .any)["chart"].exists)
     }
 
-    func testMenuBarItemOpensThePanelAndPopOutOpensAWindow() {
-        launch(window: false)
-        let item = app.statusItems.firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 10))
-        item.click()
-        let popOut = app.buttons["popOut"]
-        XCTAssertTrue(popOut.waitForExistence(timeout: 5))
-        popOut.click()
-        XCTAssertTrue(app.windows["Machine load"].waitForExistence(timeout: 5))
+    /// XCUITest cannot reach menu bar extras (no status items in the app, Control Center or SystemUIServer), so this opens
+    /// the pop-out window through the same `openWindow(id: "panel")` the Pop out button calls.
+    func testPanelOpensAsAMovableWindow() {
+        launch()
+        let window = app.windows["panel"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        XCTAssertEqual(window.title, "Machine load")
+        XCTAssertTrue(window.buttons["_XCUI:ZoomWindow"].exists)
     }
 
     func testDetailsToggleOpensAndHidesTableAndFooter() {
         launch()
         openDetails()
         XCTAssertTrue(app.staticTexts["footerNote"].exists)
-        XCTAssertEqual(app.buttons["detailsToggle"].title, "Hide details")
+        XCTAssertEqual(app.buttons["detailsToggle"].label, "Hide details")
         app.buttons["detailsToggle"].click()
         XCTAssertTrue(table.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["footerNote"].exists)
@@ -107,10 +106,12 @@ final class PanelUITests: XCTestCase {
             ("Memory", [Self.billing, Self.mobile, Self.docs], [Self.docs, Self.mobile, Self.billing]),
             ("CPU", [Self.billing, Self.mobile, Self.docs], [Self.docs, Self.mobile, Self.billing]),
         ]
+        // SwiftUI's table header reports its buttons as not hittable, so they are clicked by position.
+        func press(_ header: String) { table.buttons[header].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click() }
         for (header, first, second) in cases {
-            table.buttons[header].click()
+            press(header)
             XCTAssertEqual(sessionOrder(), first, "first press on \(header)")
-            table.buttons[header].click()
+            press(header)
             XCTAssertEqual(sessionOrder(), second, "second press on \(header)")
         }
     }
@@ -137,7 +138,7 @@ final class PanelUITests: XCTestCase {
         XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
         XCTAssertTrue(row("Spotlight indexing").exists)
         XCTAssertTrue(row("from \(Self.billing)").exists)
-        XCTAssertEqual(app.buttons["expandAll"].title, "Collapse all")
+        XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
         app.buttons["expandAll"].click()
         XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
         XCTAssertFalse(row("Spotlight indexing").exists)
@@ -189,7 +190,7 @@ final class PanelUITests: XCTestCase {
     func testOldSharedFileShowsHowStaleTheTableIs() throws {
         try writeSnapshot { $0["at"] = Date().timeIntervalSince1970 * 1000 - 120_000 }
         launch(demo: false)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Table last measured 2m ago'")).firstMatch
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Table last measured 2m ago'")).firstMatch
             .waitForExistence(timeout: 10))
     }
 

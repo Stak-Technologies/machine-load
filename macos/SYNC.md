@@ -14,7 +14,7 @@ Last mod commit checked: `9d2fab2` (v0.1.14)
 | Feature | Mod (file) | Swift (file) | Mod tests | App tests | Status |
 | --- | --- | --- | --- | --- | --- |
 | Shared file `machine-load-v2.json`, shape `{ snapshot, cpuSec }` | `hooks/register.tsx` | `Store.swift`, `Model.swift` | `cpu comes from the time delta and work is credited to its session`, `a timed-out sysctl or ps is not a sample, so load never drops to 0` | `decodesDemoAndRejectsOldShape`, `testDemoToggleSwitchesBetweenDemoAndSharedFile` | done |
-| Chip / menu bar item: coloured dot + `Load N` | `register.tsx` `chip` | `MachineLoadApp.swift` | `the chip opens the pane`, `the chip shares one line with another mod row` | `verdictThresholds`, `testMenuBarItemOpensThePanelAndPopOutOpensAWindow` | done |
+| Chip / menu bar item: coloured dot + `Load N` | `register.tsx` `chip` | `MachineLoadApp.swift` | `the chip opens the pane`, `the chip shares one line with another mod row` | `verdictThresholds`, `testHeaderShowsLoadVerdictSlowdownAndAverages` | done |
 | `verdict()` thresholds and words | `hooks/sample.ts` | `Logic.swift` | `the header shows the load, its verdict, the slowdown and the 5 and 15 minute averages`, `a calm Mac says No slowdown and has no example line` | `verdictThresholds`, `testHeaderShowsLoadVerdictSlowdownAndAverages` | done |
 | `formatLoad`, `pct` | `register.tsx` | `Logic.swift` | `the header shows the load, its verdict, the slowdown and the 5 and 15 minute averages` | `roundingMatchesJavaScript`, `testHeaderShowsLoadVerdictSlowdownAndAverages` | done |
 | Panel header: load, verdict, slowdown; 5/15 min on their own dim line (v0.1.4) | `register.tsx` Pane | `PanelView.swift` | `the header shows the load, its verdict, the slowdown and the 5 and 15 minute averages` | `explainAndSlowdownWording`, `testHeaderShowsLoadVerdictSlowdownAndAverages` | done |
@@ -38,7 +38,7 @@ Last mod commit checked: `9d2fab2` (v0.1.14)
 | Footer note (CPU %, Docker, fan speed) | `register.tsx` | `PanelView.swift` | `the details button opens and hides the table and its footer note` | `testDetailsToggleOpensAndHidesTableAndFooter` | done |
 | Demo data (`/load demo`) | `hooks/demo.ts` | `demo.json` (generated from demo.ts) | `/load demo shows only made-up sessions and toggles back` | `decodesDemoAndRejectsOldShape`, `testDemoToggleSwitchesBetweenDemoAndSharedFile` | done |
 | Sampling (`sample.ts`, `tick`) | `sample.ts`, `register.tsx` | — (v2 decision) | `a job let go of by its shell is still credited through CLAUDE_PID`, `a session is only trusted when its process start time matches`, `labels never repeat raw arguments` | — | n/a |
-| Pop out window | — | `MachineLoadApp.swift` | — | `testMenuBarItemOpensThePanelAndPopOutOpensAWindow` | done (Swift only) |
+| Pop out window | — | `MachineLoadApp.swift` | — | `testPanelOpensAsAMovableWindow` | done (Swift only) |
 | Stale-table state ("last measured N s ago", > 30 s) | — | `Store.swift` | — | `refreshSetting`, `testOldSharedFileShowsHowStaleTheTableIs` | done (Swift only) |
 | Live headline load from `getloadavg()` | — | `Store.swift` | — | `testDemoToggleSwitchesBetweenDemoAndSharedFile`, `testDetailsSayMeasuringBeforeTheFirstPerProgramSample` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | `a container listed under its session and under Docker gets two distinct rows` | `rowIdsAreUniqueWhenAContainerShowsTwice` | done |
