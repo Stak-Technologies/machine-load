@@ -2,8 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { Snapshot } from '../types'
-import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, verdict } from './sample'
-import type { DockerInput, SessionInfo } from './sample'
+import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
+import type { DockerInput, SessionInfo, Tone } from './sample'
 import { DEMO_SNAPSHOT } from './demo'
 import { details } from './details'
 import { DEFAULT_VIEW, openSorted } from './state'
@@ -57,11 +57,12 @@ async function tick($: Engine) {
       return
     }
 
-    const [ps, loadavg, gpu, memory, sessionText] = await Promise.all([
+    const [ps, loadavg, gpu, memory, cpuBusy, sessionText] = await Promise.all([
       run($, ['ps', '-Ao', 'pid=,ppid=,time=,rss=,state=,comm=']),
       run($, ['sysctl', '-n', 'vm.loadavg', 'hw.ncpu']),
       run($, ['ioreg', '-r', '-d', '1', '-c', 'IOAccelerator']),
       run($, ['memory_pressure', '-Q']),
+      run($, ['iostat', '-n', '0', '-c', '2', '-w', '1']),
       run($, ['sh', '-c', 'for f in "$HOME"/.claude/sessions/*.json; do tr -d "\\n" < "$f"; echo; done']),
     ])
 
@@ -95,6 +96,7 @@ async function tick($: Engine) {
       loadavg,
       gpu,
       memory,
+      cpuBusy,
       prevCpuSec: shared?.cpuSec ?? {},
       prevAt: shared?.snapshot.at ?? null,
       sessions: liveSessions(sessions, lstartByPid),
@@ -292,10 +294,7 @@ export const register: Register = on => {
           5 min {formatLoad(snap.load5)} · 15 min {formatLoad(snap.load15)}
         </Text>
         <Text>{explain(snap.cores)}</Text>
-        <Text dimColor tabular>
-          CPU {pct(snap.cpuPct)} · GPU {pct(snap.gpuPct)} · Memory free {pct(snap.memFreePct)} · {snap.cores} cores ·{' '}
-          {snap.runnable} programs running right now
-        </Text>
+        {meters(elements, snap)}
         {Svg && snap.history.length > 1 && (
           <Svg
             source={chart(snap)}
@@ -326,6 +325,68 @@ export const register: Register = on => {
       </Box>
     )
   })
+}
+
+const BAR_W = 110
+const TONE_FILL: Record<Tone, [light: string, dark: string]> = {
+  success: ['#2f9e5b', '#4cc38a'],
+  warning: ['#c98a12', '#e5b341'],
+  error: ['#d64545', '#f07070'],
+}
+
+// `system` is drawn as a lighter second segment so "busy" and "busy with macOS itself" read on one bar.
+function bar(value: number | null, tone: Tone, system = 0): string {
+  const [light, dark] = TONE_FILL[tone]
+  const filled = Math.max(0, Math.min(100, value ?? 0))
+  const own = Math.max(0, filled - system)
+  const w = (share: number) => ((share / 100) * BAR_W).toFixed(1)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BAR_W} 6" width="${BAR_W}" height="6">
+<style>.t{fill:#e3e5e8}.f{fill:${light}}@media (prefers-color-scheme: dark){.t{fill:#3a3f47}.f{fill:${dark}}}</style>
+<rect class="t" width="${BAR_W}" height="6" rx="3"/>
+<rect class="f" width="${w(own)}" height="6" rx="3"/>
+${system > 0 ? `<rect class="f" opacity="0.45" x="${w(own)}" width="${w(Math.min(system, filled))}" height="6"/>` : ''}
+</svg>`
+}
+
+function meters(elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot) {
+  const { Box, Text, Svg } = elements as typeof elements & { Svg?: any }
+  const system = snap.cpuSystemPct ?? null
+  const used = snap.memFreePct === null ? null : 100 - snap.memFreePct
+  const rows = [
+    {
+      key: 'cpu',
+      label: 'Processor',
+      value: snap.cpuPct,
+      tone: severity(snap.cpuPct, 70, 90),
+      system: system ?? 0,
+      note: snap.cpuPct !== null && system !== null ? `${Math.round(snap.cpuPct - system)}% programs, ${Math.round(system)}% macOS itself` : 'busy across all cores',
+    },
+    { key: 'mem', label: 'Memory', value: used, tone: severity(used, 75, 90), system: 0, note: `${pct(snap.memFreePct)} free` },
+    { key: 'gpu', label: 'Graphics', value: snap.gpuPct, tone: severity(snap.gpuPct, 70, 90), system: 0, note: 'graphics chip busy' },
+  ]
+  const worst = rows.find(r => r.tone === 'error')?.tone ?? rows.find(r => r.tone === 'warning')?.tone
+
+  return (
+    <Box key="meters" flexDirection="column" gap={1} borderStyle="round" borderColor={worst} paddingX={1}>
+      {rows.map(r => (
+        <Box key={r.key} flexDirection="row" alignItems="center" columnGap={1}>
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text weight="medium">{r.label}</Text>
+            <Text size="caption" dimColor tabular>
+              {r.note}
+            </Text>
+          </Box>
+          <Text weight="semibold" tabular color={r.tone === 'success' ? undefined : r.tone}>
+            {pct(r.value)}
+          </Text>
+          {Svg && <Svg source={bar(r.value, r.tone, r.system)} alt={`${r.label} ${pct(r.value)}`} width={BAR_W} height={6} />}
+        </Box>
+      ))}
+      <Text size="caption" dimColor tabular>
+        {snap.cores} cores, {snap.runnable} programs running right now
+      </Text>
+    </Box>
+  )
 }
 
 function chart(snap: Snapshot, w = 340, h = 96, hasLabel = true): string {

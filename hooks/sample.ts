@@ -22,6 +22,7 @@ export type RawInput = {
   loadavg: string
   gpu: string
   memory: string
+  cpuBusy?: string
   prevCpuSec: Record<string, number>
   prevAt: number | null
   sessions: SessionInfo[]
@@ -91,6 +92,21 @@ export function parseLoad(stdout: string): { loads: number[]; cores: number } {
   const loads = (loadLine.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
 
   return { loads, cores: Number(coreLine) || 1 }
+}
+
+// `iostat -n 0 -c 2 -w 1`: the first row is since boot, the last is the past second for the whole Mac,
+// including kernel work (memory compression, swapping) that no process is charged for in `ps`.
+export function parseCpuBusy(stdout: string): { user: number; system: number } | null {
+  const rows = stdout.trim().split('\n').filter(line => /^\s*\d+\s+\d+\s+\d+/.test(line))
+  const last = rows[rows.length - 1]?.trim().split(/\s+/).map(Number)
+  return last && rows.length >= 2 ? { user: last[0]!, system: last[1]! } : null
+}
+
+export type Tone = 'success' | 'warning' | 'error'
+
+export function severity(value: number | null, warnAt: number, badAt: number): Tone {
+  if (value === null) return 'success'
+  return value >= badAt ? 'error' : value >= warnAt ? 'warning' : 'success'
 }
 
 const basename = (path: string) => path.split('/').filter(Boolean).pop() ?? path
@@ -346,6 +362,7 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
 
   const gpu = input.gpu.match(/"Device Utilization %"\s*=\s*(\d+)/)
   const mem = input.memory.match(/free percentage:\s*(\d+)%/)
+  const busy = parseCpuBusy(input.cpuBusy ?? '')
   const load1 = loads[0] ?? 0
   const history = [...input.history, { at: input.at, load: load1 }].filter(h => h.at > input.at - HISTORY_MS)
 
@@ -357,7 +374,8 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
       load5: loads[1] ?? 0,
       load15: loads[2] ?? 0,
       cores,
-      cpuPct: dtSec > 0 ? Math.min(100, totalCpu / cores) : null,
+      cpuPct: dtSec > 0 ? Math.min(100, busy ? busy.user + busy.system : totalCpu / cores) : null,
+      cpuSystemPct: dtSec > 0 && busy ? busy.system : null,
       gpuPct: gpu ? Number(gpu[1]) : null,
       memFreePct: mem ? Number(mem[1]) : null,
       runnable: rows.filter(r => r.isRunnable).length,
@@ -400,7 +418,7 @@ export function arrange<T>(previous: string[] | undefined, items: T[], keyOf: (i
   return [...kept, ...added]
 }
 
-export function verdict(load: number, cores: number): { word: string; tone: 'success' | 'warning' | 'error' } {
+export function verdict(load: number, cores: number): { word: string; tone: Tone } {
   const ratio = load / cores
   if (ratio < 0.7) return { word: 'Calm', tone: 'success' }
   if (ratio < 1.5) return { word: 'Busy', tone: 'warning' }

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuTime, parseRefreshSeconds } from '../hooks/sample'
+import { arrange, buildSnapshot, describe, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -196,4 +196,39 @@ test('running time reads in seconds, minutes, hours and days', async () => {
   expect(formatAge(600)).toBe('10m')
   expect(formatAge(3 * 3600 + 120)).toBe('3h 2m')
   expect(formatAge(2 * 86400 + 5 * 3600)).toBe('2d 5h')
+})
+
+test('CPU % is the whole Mac from iostat, including macOS itself, not the sum of programs', async () => {
+  const iostat = '      cpu    load average\n us sy id   1m   5m   15m\n 41 23 36  43.98 32.06 34.97\n 63 35  2  43.98 32.06 34.97\n'
+  expect(parseCpuBusy(iostat)).toEqual({ user: 63, system: 35 })
+  expect(parseCpuBusy(' 41 23 36  43.98 32.06 34.97\n')).toBe(null)
+  expect(parseCpuBusy('')).toBe(null)
+
+  const input = {
+    at: 20_000,
+    ps: '300 1 0:20.00 4096 R /opt/homebrew/bin/node',
+    loadavg: '{ 25.00 12.00 6.00 }\n10',
+    gpu: '',
+    memory: '',
+    prevCpuSec: { 300: 10 },
+    prevAt: 10_000,
+    sessions: [],
+    argsByPid: {},
+    cwdByPid: {},
+    ageByPid: {},
+    claudePidByPid: {},
+    docker: null,
+    history: [],
+  }
+  const whole = buildSnapshot({ ...input, cpuBusy: iostat }).snapshot
+  expect([whole.cpuPct, whole.cpuSystemPct]).toEqual([98, 35])
+  const fallback = buildSnapshot(input).snapshot
+  expect([fallback.cpuPct, fallback.cpuSystemPct]).toEqual([10, null])
+  const first = buildSnapshot({ ...input, cpuBusy: iostat, prevAt: null }).snapshot
+  expect([first.cpuPct, first.cpuSystemPct]).toEqual([null, null])
+})
+
+test('meter colors turn amber and red at their thresholds', async () => {
+  expect([69, 70, 89, 90].map(v => severity(v, 70, 90))).toEqual(['success', 'warning', 'warning', 'error'])
+  expect(severity(null, 70, 90)).toBe('success')
 })

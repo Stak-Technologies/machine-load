@@ -43,6 +43,8 @@ export type Snapshot = {
   load15: number
   cores: number
   cpuPct: number | null
+  /** Share of the whole Mac spent in macOS itself; absent in snapshots written before 0.1.16. */
+  cpuSystemPct?: number | null
   gpuPct: number | null
   memFreePct: number | null
   runnable: number
