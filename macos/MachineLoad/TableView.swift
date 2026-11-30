@@ -14,7 +14,9 @@ struct TableView: View {
                 TextField("Search", text: $store.view.query,
                           prompt: Text("Search a session, folder, branch or program (e.g. billing api)"))
                     .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("search")
                 Button(isAllOpen ? "Collapse all" : "Expand all") { store.view.toggleAll(snap) }
+                    .accessibilityIdentifier("expandAll")
                     .help(isAllOpen ? "Collapse all sections" : "Expand all sections")
             }
             Table(lines, sortOrder: sortOrder) {
@@ -34,9 +36,11 @@ struct TableView: View {
                 }
                 .width(76)
             }
+            .accessibilityIdentifier("table")
             .overlay {
                 if lines.isEmpty && !store.view.query.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text(verbatim: "Nothing running matches “\(store.view.query.trimmingCharacters(in: .whitespaces))”.").foregroundStyle(.secondary)
+                        .accessibilityIdentifier("noMatches")
                 }
             }
         }

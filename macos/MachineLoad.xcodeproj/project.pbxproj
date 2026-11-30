@@ -10,6 +10,7 @@
 		01F55F989175F683D8F12334 /* PanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2CE4C96C4922E16420DC5E2 /* PanelView.swift */; };
 		44DB57F88AC017C50AF27556 /* demo.json in Resources */ = {isa = PBXBuildFile; fileRef = B39D8980A47FBAAF94A1E43F /* demo.json */; };
 		45D2BEEEF8AD613AA5F565C3 /* ChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C06F60395024791E880F435 /* ChartView.swift */; };
+		549F4F835DBFC09FEB5DE7A6 /* PanelUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8371C5EE97C55D283293CC88 /* PanelUITests.swift */; };
 		6B16BD9D26195E0CD70F14AB /* TableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB92410B10F3B66626C1CA81 /* TableView.swift */; };
 		8532A1BC819C61F867A5F6DB /* LinesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9BBC0C1A9F41CC09FA1A401 /* LinesTests.swift */; };
 		8E01FF6FA8284A257FAB7B97 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D40A10DAEC921A54E0F75D /* Model.swift */; };
@@ -28,13 +29,22 @@
 			remoteGlobalIDString = 613A3278605F4B5E76FB7031;
 			remoteInfo = MachineLoad;
 		};
+		D39A9811B3A96533F0314798 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 78FB5707F003109C9CA4A482 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 613A3278605F4B5E76FB7031;
+			remoteInfo = MachineLoad;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		2C06F60395024791E880F435 /* ChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartView.swift; sourceTree = "<group>"; };
+		472848AF18D781E693A5182C /* MachineLoadUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MachineLoadUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		596863CA53F068389795EEA8 /* Logic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic.swift; sourceTree = "<group>"; };
 		66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineLoadApp.swift; sourceTree = "<group>"; };
 		6C1B244CF8E91AF0B7668076 /* Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lines.swift; sourceTree = "<group>"; };
+		8371C5EE97C55D283293CC88 /* PanelUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelUITests.swift; sourceTree = "<group>"; };
 		84E87EB3C4C9959A64BAB4C4 /* LogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogicTests.swift; sourceTree = "<group>"; };
 		A5DA918D5102336D324B6304 /* MachineLoad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MachineLoad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A9773A7FC564493DB2B1E0D1 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
@@ -52,8 +62,17 @@
 			children = (
 				CC512D4AA4B54E8B25474DA0 /* MachineLoad */,
 				C769B041CB1B170848142E7D /* MachineLoadTests */,
+				11D13729C234D159FA09D513 /* MachineLoadUITests */,
 				EC33B9090AF568C390A5EB36 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		11D13729C234D159FA09D513 /* MachineLoadUITests */ = {
+			isa = PBXGroup;
+			children = (
+				8371C5EE97C55D283293CC88 /* PanelUITests.swift */,
+			);
+			path = MachineLoadUITests;
 			sourceTree = "<group>";
 		};
 		C769B041CB1B170848142E7D /* MachineLoadTests */ = {
@@ -86,6 +105,7 @@
 			children = (
 				A5DA918D5102336D324B6304 /* MachineLoad.app */,
 				C956F4A15B215ADB78AC2381 /* MachineLoadTests.xctest */,
+				472848AF18D781E693A5182C /* MachineLoadUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -129,6 +149,24 @@
 			productReference = A5DA918D5102336D324B6304 /* MachineLoad.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A45027850B238D6F3D6048FA /* MachineLoadUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 801EF52B056418036E32364E /* Build configuration list for PBXNativeTarget "MachineLoadUITests" */;
+			buildPhases = (
+				41855C488AC3D23BB4D6FC73 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DDC4454A97AA18FF516B92CC /* PBXTargetDependency */,
+			);
+			name = MachineLoadUITests;
+			packageProductDependencies = (
+			);
+			productName = MachineLoadUITests;
+			productReference = 472848AF18D781E693A5182C /* MachineLoadUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -145,6 +183,11 @@
 					613A3278605F4B5E76FB7031 = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Manual;
+					};
+					A45027850B238D6F3D6048FA = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+						TestTargetID = 613A3278605F4B5E76FB7031;
 					};
 				};
 			};
@@ -164,6 +207,7 @@
 			targets = (
 				613A3278605F4B5E76FB7031 /* MachineLoad */,
 				1B709FAF91DC7CEE57219BA6 /* MachineLoadTests */,
+				A45027850B238D6F3D6048FA /* MachineLoadUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -180,6 +224,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		41855C488AC3D23BB4D6FC73 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				549F4F835DBFC09FEB5DE7A6 /* PanelUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7E7D3FC91B678BBD1E8A9387 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -212,9 +264,48 @@
 			target = 613A3278605F4B5E76FB7031 /* MachineLoad */;
 			targetProxy = 708F2B987E49C5B6FE26DC95 /* PBXContainerItemProxy */;
 		};
+		DDC4454A97AA18FF516B92CC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 613A3278605F4B5E76FB7031 /* MachineLoad */;
+			targetProxy = D39A9811B3A96533F0314798 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		1654E89960FF8AB74D488C6E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.stak.machine-load.uitests";
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = MachineLoad;
+			};
+			name = Debug;
+		};
+		19CD300E37471E72211F7360 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.stak.machine-load.uitests";
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = MachineLoad;
+			};
+			name = Release;
+		};
 		251D2AE60C56DD034F46D4FC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -431,6 +522,15 @@
 			buildConfigurations = (
 				FBCDAF8F71C40DDD6F1C22BB /* Debug */,
 				72D6BC81703CE67F81BC6AA8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		801EF52B056418036E32364E /* Build configuration list for PBXNativeTarget "MachineLoadUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1654E89960FF8AB74D488C6E /* Debug */,
+				19CD300E37471E72211F7360 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

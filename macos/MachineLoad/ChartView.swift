@@ -44,6 +44,8 @@ struct ChartView: View {
         .chartXScale(domain: first...max(first + 1, snap.at))
         .chartYScale(domain: 0...top)
         .frame(width: 340, height: 96)
+        .accessibilityElement()
+        .accessibilityIdentifier("chart")
         .accessibilityLabel("Load over the last \(jsRound((snap.at - first) / 60000)) minutes, now \(formatLoad(snap.load1)), against \(snap.cores) cores")
     }
 }

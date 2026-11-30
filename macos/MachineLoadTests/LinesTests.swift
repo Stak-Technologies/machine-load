@@ -95,3 +95,12 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     view.pressHeader(.mem)
     #expect(view.column == .mem && view.isDescending)
 }
+
+@MainActor @Test func openingDetailsResetsSortAndSearch() {
+    let store = Store()
+    store.view.query = "billing"
+    store.view.pressHeader(.name)
+    store.openDetails()
+    #expect(store.isDetailsOpen)
+    #expect(store.view.query == "" && store.view.column == .cpu && store.view.isDescending)
+}

@@ -25,8 +25,33 @@ The app has no Dock icon; it lives in the menu bar. To start it at login, add it
 Items. A build made on your own Mac runs there without a developer signature; to hand the app to someone else, it has to
 be signed and notarized first.
 
-Or open `MachineLoad.xcodeproj` in Xcode and press Run. Tests: `xcodebuild -project MachineLoad.xcodeproj -scheme
-MachineLoad test`.
+Or open `MachineLoad.xcodeproj` in Xcode and press Run.
+
+## Tests
+
+Unit tests (pure logic, no permissions needed):
+
+```
+xcodebuild -project MachineLoad.xcodeproj -scheme MachineLoad test
+```
+
+UI tests drive the real app: they open the panel as a window, click every control and check what it shows. They run
+against demo data and a temporary folder, so they never change your refresh setting, your demo choice or anything in
+`~/.claude/state`. While they run they move the mouse, so leave the Mac alone.
+
+```
+xcodebuild test -project MachineLoad.xcodeproj -scheme MachineLoadUITests
+```
+
+One-time setup: macOS has to allow "automation mode" before any UI test can run. The first run asks for your password;
+if no one answers, the run fails with "Timed out while enabling automation mode" and other test runs hang until the
+prompt is dismissed. To stop it asking on every run, turn the prompt off once (needs an admin password):
+
+```
+automationmodetool enable-automationmode-without-authentication
+```
+
+Tests in both targets are listed per feature in `SYNC.md`.
 
 `project.yml` is the source of the Xcode project. After adding or removing files run `xcodegen` here; do not change
 project settings in Xcode, or the next `xcodegen` run drops them.

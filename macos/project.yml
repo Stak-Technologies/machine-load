@@ -34,6 +34,17 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.stak.machine-load.tests
+  MachineLoadUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MachineLoadUITests]
+    dependencies:
+      - target: MachineLoad
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.stak.machine-load.uitests
+        TEST_TARGET_NAME: MachineLoad
 schemes:
   MachineLoad:
     build:
@@ -43,3 +54,10 @@ schemes:
       config: Debug
     test:
       targets: [MachineLoadTests]
+  MachineLoadUITests:
+    build:
+      targets:
+        MachineLoad: all
+        MachineLoadUITests: [test]
+    test:
+      targets: [MachineLoadUITests]

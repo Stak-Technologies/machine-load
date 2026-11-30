@@ -1,0 +1,205 @@
+import XCTest
+
+/// Drives the real app. Every launch gets its own temp folder for the shared files, so the tests never touch
+/// ~/.claude/state or the app's saved demo choice.
+final class PanelUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private var dir: URL!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        dir = FileManager.default.temporaryDirectory.appending(path: "machine-load-ui-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        app = XCUIApplication()
+        app.launchEnvironment["MACHINE_LOAD_TEST_DIR"] = dir.path
+    }
+
+    override func tearDownWithError() throws {
+        if app.state != .notRunning { app.terminate() }
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func launch(demo: Bool = true, window: Bool = true) {
+        app.launchArguments = ["-isDemo", demo ? "YES" : "NO", "-openPanelWindow", window ? "YES" : "NO"]
+        app.launch()
+    }
+
+    private func text(_ id: String) -> String {
+        let element = app.staticTexts[id]
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(id) is missing")
+        return (element.value as? String) ?? element.label
+    }
+
+    private var table: XCUIElement { app.outlines["table"] }
+
+    private func openDetails() {
+        app.buttons["detailsToggle"].click()
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+    }
+
+    /// Rows are found by how their label ends, because toggle rows start with ▸ or ▾.
+    private func row(_ name: String) -> XCUIElement {
+        table.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@ OR value ENDSWITH %@", name, name)).firstMatch
+    }
+
+    private static let billing = "Billing API: invoice export", mobile = "Mobile release 2.4", docs = "Docs site refresh"
+
+    private func sessionOrder() -> [String] {
+        [Self.billing, Self.mobile, Self.docs].sorted { row($0).frame.minY < row($1).frame.minY }
+    }
+
+    private func writeSnapshot(_ edit: (inout [String: Any]) -> Void) throws {
+        let demo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../MachineLoad/demo.json")
+        var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: demo)) as? [String: Any])
+        var snapshot = try XCTUnwrap(file["snapshot"] as? [String: Any])
+        snapshot["at"] = Date().timeIntervalSince1970 * 1000
+        edit(&snapshot)
+        file["snapshot"] = snapshot
+        try JSONSerialization.data(withJSONObject: file).write(to: dir.appending(path: "machine-load-v2.json"))
+    }
+
+    func testHeaderShowsLoadVerdictSlowdownAndAverages() {
+        launch()
+        XCTAssertEqual(text("load"), "27.4")
+        XCTAssertEqual(text("verdict"), "Overloaded")
+        XCTAssertEqual(text("slowdown"), "174% slower")
+        XCTAssertEqual(text("slowdownExample"), "(a 5-min job takes 14 min)")
+        XCTAssertEqual(text("loadAverages"), "5 min 21.8 · 15 min 14.2")
+        XCTAssertTrue(text("resources").hasPrefix("CPU 78% · GPU 12% · Memory free 31% · 10 cores"))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Load is how many tasks'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["chart"].exists)
+    }
+
+    /// XCUITest cannot reach menu bar extras (no status items in the app, Control Center or SystemUIServer), so this opens
+    /// the pop-out window through the same `openWindow(id: "panel")` the Pop out button calls.
+    func testPanelOpensAsAMovableWindow() {
+        launch()
+        let window = app.windows["panel"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        XCTAssertEqual(window.title, "Machine load")
+        XCTAssertTrue(window.buttons["_XCUI:ZoomWindow"].exists)
+    }
+
+    func testDetailsToggleOpensAndHidesTableAndFooter() {
+        launch()
+        openDetails()
+        XCTAssertTrue(app.staticTexts["footerNote"].exists)
+        XCTAssertEqual(app.buttons["detailsToggle"].label, "Hide details")
+        app.buttons["detailsToggle"].click()
+        XCTAssertTrue(table.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["footerNote"].exists)
+    }
+
+    func testDetailsStartSortedByCpuWithSystemCollapsed() {
+        launch()
+        openDetails()
+        XCTAssertEqual(sessionOrder(), [Self.billing, Self.mobile, Self.docs])
+        XCTAssertFalse(row("Spotlight indexing").exists)
+    }
+
+    func testEachColumnHeaderSortsAndASecondPressReverses() {
+        launch()
+        openDetails()
+        let cases: [(String, [String], [String])] = [
+            ("Name", [Self.billing, Self.docs, Self.mobile], [Self.mobile, Self.docs, Self.billing]),
+            ("Running", [Self.mobile, Self.billing, Self.docs], [Self.docs, Self.billing, Self.mobile]),
+            ("Memory", [Self.billing, Self.mobile, Self.docs], [Self.docs, Self.mobile, Self.billing]),
+            ("CPU", [Self.billing, Self.mobile, Self.docs], [Self.docs, Self.mobile, Self.billing]),
+        ]
+        // SwiftUI's table header reports its buttons as not hittable, so they are clicked by position.
+        func press(_ header: String) { table.buttons[header].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click() }
+        for (header, first, second) in cases {
+            press(header)
+            XCTAssertEqual(sessionOrder(), first, "first press on \(header)")
+            press(header)
+            XCTAssertEqual(sessionOrder(), second, "second press on \(header)")
+        }
+    }
+
+    func testSearchFiltersAndSaysWhenNothingMatches() {
+        launch()
+        openDetails()
+        let search = app.textFields["search"]
+        search.click()
+        search.typeText("mobile RELEASE")
+        XCTAssertTrue(row(Self.mobile).waitForExistence(timeout: 5))
+        XCTAssertFalse(row(Self.docs).exists)
+        search.typeKey("a", modifierFlags: .command)
+        search.typeText("zzz-no-such-job")
+        XCTAssertEqual(text("noMatches"), "Nothing running matches “zzz-no-such-job”.")
+    }
+
+    func testSectionCollapsesAndExpandAllOpensDocker() {
+        launch()
+        openDetails()
+        row("Claude sessions (3)").click()
+        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        app.buttons["expandAll"].click()
+        XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Spotlight indexing").exists)
+        XCTAssertTrue(row("from \(Self.billing)").exists)
+        XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
+        app.buttons["expandAll"].click()
+        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        XCTAssertFalse(row("Spotlight indexing").exists)
+    }
+
+    func testDockerDrillDownCreditsContainersToSessions() {
+        launch()
+        openDetails()
+        // With the sessions section open, Docker's rows sat at the bottom of the table and a gate run failed to find them.
+        row("Claude sessions (3)").click()
+        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        row("Mac apps and system (1)").click()
+        let docker = row("Docker Linux VM (all containers)")
+        XCTAssertTrue(docker.waitForExistence(timeout: 5))
+        XCTAssertFalse(row("from \(Self.mobile)").exists)
+        docker.click()
+        XCTAssertTrue(row("from \(Self.mobile)").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("from \(Self.billing)").exists)
+    }
+
+    func testRefreshPickerWritesTheSharedSettingsFile() throws {
+        launch()
+        let picker = app.popUpButtons["refreshPicker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        picker.click()
+        app.menuItems["30 s"].click()
+        let file = dir.appending(path: "machine-load-settings.json")
+        let deadline = Date().addingTimeInterval(5)
+        while !FileManager.default.fileExists(atPath: file.path) && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        XCTAssertEqual(json["refreshSeconds"] as? Int, 30)
+    }
+
+    func testDemoToggleSwitchesBetweenDemoAndSharedFile() throws {
+        try writeSnapshot { $0["sections"] = [] }
+        launch()
+        openDetails()
+        XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
+        app.checkBoxes["demoToggle"].click()
+        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        app.checkBoxes["demoToggle"].click()
+        XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
+    }
+
+    func testDetailsSayMeasuringBeforeTheFirstPerProgramSample() throws {
+        try writeSnapshot { $0["cpuPct"] = NSNull() }
+        launch(demo: false)
+        app.buttons["detailsToggle"].click()
+        XCTAssertEqual(text("measuring"), "Measuring per-program use; ready after the next sample.")
+    }
+
+    func testOldSharedFileShowsHowStaleTheTableIs() throws {
+        try writeSnapshot { $0["at"] = Date().timeIntervalSince1970 * 1000 - 120_000 }
+        launch(demo: false)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Table last measured 2m ago'")).firstMatch
+            .waitForExistence(timeout: 10))
+    }
+
+    func testQuitEndsTheApp() {
+        launch()
+        app.buttons["quit"].click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+}
