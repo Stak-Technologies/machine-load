@@ -16,8 +16,14 @@ Needs macOS 14 or newer and Xcode.
 
 ```
 cd macos
-xcodebuild -project MachineLoad.xcodeproj -scheme MachineLoad -configuration Release build
+xcodebuild -project MachineLoad.xcodeproj -scheme MachineLoad -configuration Release -derivedDataPath build build
+cp -R build/Build/Products/Release/MachineLoad.app /Applications/
+open /Applications/MachineLoad.app
 ```
+
+The app has no Dock icon; it lives in the menu bar. To start it at login, add it under System Settings > General > Login
+Items. A build made on your own Mac runs there without a developer signature; to hand the app to someone else, it has to
+be signed and notarized first.
 
 Or open `MachineLoad.xcodeproj` in Xcode and press Run. Tests: `xcodebuild -project MachineLoad.xcodeproj -scheme
 MachineLoad test`.
