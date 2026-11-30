@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MachineLoad
 
@@ -103,4 +104,15 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     store.openDetails()
     #expect(store.isDetailsOpen)
     #expect(store.view.query == "" && store.view.column == .cpu && store.view.isDescending)
+}
+
+@MainActor @Test func metersCollapsedIsRememberedAcrossLaunches() throws {
+    let name = "machine-load-unit-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(!Store(defaults: defaults).isMetersCollapsed)
+    Store(defaults: defaults).isMetersCollapsed = true
+    #expect(Store(defaults: defaults).isMetersCollapsed)
+    Store(defaults: defaults).isMetersCollapsed = false
+    #expect(!Store(defaults: defaults).isMetersCollapsed)
 }

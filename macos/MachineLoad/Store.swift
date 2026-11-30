@@ -6,7 +6,7 @@ import Observation
 final class Store {
     /// UI tests set this to a temp folder: they feed their own snapshot and never change Michael's real refresh setting or
     /// demo choice.
-    static let testDir = ProcessInfo.processInfo.environment["MACHINE_LOAD_TEST_DIR"].map { URL(fileURLWithPath: $0) }
+    nonisolated static let testDir = ProcessInfo.processInfo.environment["MACHINE_LOAD_TEST_DIR"].map { URL(fileURLWithPath: $0) }
     static let fileURL = testDir?.appending(path: "machine-load-v2.json")
         ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-v2.json")
     static let settingsURL = testDir?.appending(path: "machine-load-settings.json")
@@ -28,13 +28,21 @@ final class Store {
             schedule()
         }
     }
+    /// The app's own choice, not shared with the mod (it keeps its own in `$.store`).
+    var isMetersCollapsed: Bool {
+        didSet { defaults?.set(isMetersCollapsed, forKey: "isMetersCollapsed") }
+    }
     var isDetailsOpen = false
     var view = ViewState()
 
     @ObservationIgnored let builder = LineBuilder()
     @ObservationIgnored private var timer: Timer?
+    /// nil in UI tests, so they never change Michael's real choice; they set the starting value with a launch argument.
+    @ObservationIgnored private let defaults: UserDefaults?
 
-    init() {
+    init(defaults: UserDefaults? = Store.testDir == nil ? .standard : nil) {
+        self.defaults = defaults
+        isMetersCollapsed = (defaults ?? .standard).bool(forKey: "isMetersCollapsed")
         refresh()
         schedule()
     }

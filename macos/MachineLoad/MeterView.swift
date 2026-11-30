@@ -16,37 +16,66 @@ private extension Tone {
     }
 }
 
-/// The mod's meter box (`meters()` in hooks/register.tsx): processor, memory and graphics with bars.
+/// The mod's meter box (`meters()` in hooks/register.tsx): processor, memory and graphics with bars, or one line of
+/// figures when collapsed.
 struct MeterBox: View {
     let snap: Snapshot
+    @Binding var isCollapsed: Bool
     private static let barWidth: CGFloat = 110
 
     var body: some View {
         let rows = meters(snap)
         let worst = worstTone(rows)
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(rows, id: \.label) { meter in
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(meter.label).fontWeight(.medium)
-                        Text(verbatim: meter.note).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                            .accessibilityIdentifier("meterNote.\(meter.label)")
+        Group {
+            if isCollapsed {
+                Button { isCollapsed = false } label: {
+                    HStack(spacing: 18) {
+                        ForEach(rows, id: \.label) { meter in
+                            HStack(spacing: 4) { Text(meter.label); figure(meter) }
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 8)
-                    Text(verbatim: pct(meter.value)).fontWeight(.semibold).monospacedDigit()
-                        .foregroundStyle(meter.tone == .calm ? Color.primary : meter.tone.color)
-                        .accessibilityIdentifier("meter.\(meter.label)")
-                    bar(meter)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show processor, memory and graphics")
+                .accessibilityValue(rows.map { "\($0.label) \(pct($0.value))" }.joined(separator: ", "))
+                .accessibilityIdentifier("metersExpand")
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(rows, id: \.label) { meter in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(meter.label).fontWeight(.medium)
+                                Text(verbatim: meter.note).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("meterNote.\(meter.label)")
+                            }
+                            Spacer(minLength: 8)
+                            figure(meter).accessibilityIdentifier("meter.\(meter.label)")
+                            bar(meter)
+                        }
+                    }
+                    HStack {
+                        Text(verbatim: "\(snap.cores) cores, \(snap.runnable) programs running right now")
+                            .font(.caption).monospacedDigit().foregroundStyle(.secondary).accessibilityIdentifier("meterFooter")
+                        Spacer(minLength: 8)
+                        Button("Collapse") { isCollapsed = true }
+                            .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("metersCollapse")
+                    }
                 }
             }
-            Text(verbatim: "\(snap.cores) cores, \(snap.runnable) programs running right now")
-                .font(.caption).monospacedDigit().foregroundStyle(.secondary).accessibilityIdentifier("meterFooter")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(worst?.color ?? Color(nsColor: .separatorColor)))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meters")
+    }
+
+    private func figure(_ meter: Meter) -> some View {
+        Text(verbatim: pct(meter.value)).fontWeight(.semibold).monospacedDigit()
+            .foregroundStyle(meter.tone == .calm ? Color.primary : meter.tone.color)
     }
 
     private func bar(_ meter: Meter) -> some View {

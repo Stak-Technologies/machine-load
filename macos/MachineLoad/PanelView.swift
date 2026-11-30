@@ -41,7 +41,7 @@ struct PanelView: View {
 
             if let snap = store.snapshot {
                 Group {
-                    MeterBox(snap: snap)
+                    MeterBox(snap: snap, isCollapsed: $store.isMetersCollapsed)
                     if snap.history.count > 1 { ChartView(snap: snap) }
                     if let stale = store.staleSeconds {
                         Text(verbatim: "Table last measured \(formatAge(stale)) ago. It updates while a Claude Code session with the machine-load mod is open.")
