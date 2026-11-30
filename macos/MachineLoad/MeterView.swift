@@ -38,8 +38,8 @@ struct MeterBox: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Show processor, memory and graphics")
-                .accessibilityValue(rows.map { "\($0.label) \(pct($0.value))" }.joined(separator: ", "))
+                .accessibilityLabel(rows.map { "\($0.label) \(pct($0.value))" }.joined(separator: ", "))
+                .accessibilityHint("Shows processor, memory and graphics in detail")
                 .accessibilityIdentifier("metersExpand")
             } else {
                 VStack(alignment: .leading, spacing: 8) {

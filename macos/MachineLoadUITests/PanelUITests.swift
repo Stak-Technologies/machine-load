@@ -87,8 +87,7 @@ final class PanelUITests: XCTestCase {
         app.buttons["metersCollapse"].click()
         let expand = app.buttons["metersExpand"]
         XCTAssertTrue(expand.waitForExistence(timeout: 5))
-        XCTAssertEqual(expand.label, "Show processor, memory and graphics")
-        XCTAssertEqual(expand.value as? String, "Processor 78%, Memory 69%, Graphics 12%")
+        XCTAssertEqual(expand.label, "Processor 78%, Memory 69%, Graphics 12%")
         XCTAssertFalse(app.staticTexts["meterNote.Processor"].exists)
         XCTAssertFalse(app.staticTexts["meterFooter"].exists)
         expand.click()
