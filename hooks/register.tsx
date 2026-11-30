@@ -18,6 +18,9 @@ const view = atom({ plugin: 'machine-load', key: 'view' } as const, DEFAULT_VIEW
 const isDemo = atom({ plugin: 'machine-load', key: 'isDemo' } as const, false)
 const isDetailsOpen = atom({ plugin: 'machine-load', key: 'isDetailsOpen' } as const, false)
 const refreshSeconds = atom({ plugin: 'machine-load', key: 'refreshSeconds' } as const, DEFAULT_REFRESH_SECONDS)
+const isMetersCollapsed = atom({ plugin: 'machine-load', key: 'isMetersCollapsed' } as const, false)
+// $.store outlives the session, so the meter box opens the way the person last left it.
+const METERS_COLLAPSED_KEY = 'isMetersCollapsed'
 
 type Shared = { snapshot: Snapshot; cpuSec: Record<string, number> }
 
@@ -175,6 +178,8 @@ async function readDocker($: Engine): Promise<DockerInput | null> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    const wasCollapsed = (await $.store.get(METERS_COLLAPSED_KEY)) === true
+    if (wasCollapsed !== (await read($, isMetersCollapsed))) await update($, isMetersCollapsed, () => wasCollapsed)
     await $.command.register({ name: 'load', description: 'Show this Mac’s load and what is using it (`/load demo` toggles made-up data for screenshots)' })
     void $.ui.open({ id: PANE, title: 'Machine load' })
     void tick($)
@@ -294,7 +299,7 @@ export const register: Register = on => {
           5 min {formatLoad(snap.load5)} · 15 min {formatLoad(snap.load15)}
         </Text>
         <Text>{explain(snap.cores)}</Text>
-        {meters(elements, snap)}
+        {meters($, elements, snap, await read($, isMetersCollapsed))}
         {Svg && snap.history.length > 1 && (
           <Svg
             source={chart(snap)}
@@ -348,8 +353,12 @@ ${system > 0 ? `<rect class="f" opacity="0.45" x="${w(own)}" width="${w(Math.min
 </svg>`
 }
 
-function meters(elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot) {
-  const { Box, Text, Svg } = elements as typeof elements & { Svg?: any }
+function meters($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, isCollapsed: boolean) {
+  const { Box, Text, Button, Svg } = elements as typeof elements & { Svg?: any }
+  const toggle = async () => {
+    await update($, isMetersCollapsed, () => !isCollapsed)
+    await $.store.set(METERS_COLLAPSED_KEY, !isCollapsed)
+  }
   const system = snap.cpuSystemPct ?? null
   const used = snap.memFreePct === null ? null : 100 - snap.memFreePct
   const rows = [
@@ -365,6 +374,22 @@ function meters(elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot) {
     { key: 'gpu', label: 'Graphics', value: snap.gpuPct, tone: severity(snap.gpuPct, 70, 90), system: 0, note: 'graphics chip busy' },
   ]
   const worst = rows.find(r => r.tone === 'error')?.tone ?? rows.find(r => r.tone === 'warning')?.tone
+  const figure = (r: (typeof rows)[number]) => (
+    <Text key={`${r.key}-pct`} weight="semibold" tabular color={r.tone === 'success' ? undefined : r.tone}>
+      {pct(r.value)}
+    </Text>
+  )
+
+  // A Button holds only text, so the collapsed summary is one Button and the open box keeps its bars outside it.
+  if (isCollapsed) {
+    return (
+      <Box key="meters" borderStyle="round" borderColor={worst} paddingX={1}>
+        <Button key="meters-toggle" label="Show processor, memory and graphics" plain onPress={toggle}>
+          {rows.flatMap((r, i) => [i > 0 ? '   ' : '', `${r.label} `, figure(r)])}
+        </Button>
+      </Box>
+    )
+  }
 
   return (
     <Box key="meters" flexDirection="column" gap={1} borderStyle="round" borderColor={worst} paddingX={1}>
@@ -376,15 +401,16 @@ function meters(elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot) {
               {r.note}
             </Text>
           </Box>
-          <Text weight="semibold" tabular color={r.tone === 'success' ? undefined : r.tone}>
-            {pct(r.value)}
-          </Text>
+          {figure(r)}
           {Svg && <Svg source={bar(r.value, r.tone, r.system)} alt={`${r.label} ${pct(r.value)}`} width={BAR_W} height={6} />}
         </Box>
       ))}
-      <Text size="caption" dimColor tabular>
-        {snap.cores} cores, {snap.runnable} programs running right now
-      </Text>
+      <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+        <Text size="caption" dimColor tabular>
+          {snap.cores} cores, {snap.runnable} programs running right now
+        </Text>
+        <Button key="meters-toggle" label="Collapse" plain dimColor onPress={toggle} />
+      </Box>
     </Box>
   )
 }

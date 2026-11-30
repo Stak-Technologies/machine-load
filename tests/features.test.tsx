@@ -26,6 +26,14 @@ const texts = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((t: an
 const charts = async (ui: any) => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => s.props.alt.startsWith('Load over'))
 const bars = async (ui: any): Promise<any[]> => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => /^(Processor|Memory|Graphics) /.test(s.props.alt))
 const meterBox = async (ui: any) => (await ui.findAll({ type: 'Box' } as any)).filter((b: any) => b.props.borderStyle === 'round')
+function store(on: any, entries: Record<string, unknown> = {}) {
+  on('store.get', (_: unknown, e: { key: string }) => ({ value: entries[e.key] }))
+  on('store.set', (_: unknown, e: { key: string; value: unknown }) => {
+    entries[e.key] = e.value
+    return { value: undefined }
+  })
+  return entries
+}
 const buttons = async (ui: any) => (await ui.findAll({ type: 'Button' })).map((b: any) => b.props.label)
 
 test('the header shows the load, its verdict, the slowdown and the 5 and 15 minute averages', async ($, on) => {
@@ -197,5 +205,41 @@ test('a stretched meter turns amber or red and the box border takes the worst co
   expect(cpu.props.source.includes('#d64545') && cpu.props.source.includes('opacity="0.45"')).toBe(true)
   expect(mem.props.source.includes('#c98a12')).toBe(true)
   expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
+  await ui.unmount()
+})
+
+test('the meter box collapses to one line of colored figures and back, and remembers it', async ($, on) => {
+  const saved = store(on)
+  seed(on, { ...SNAP, cpuPct: 97, cpuSystemPct: 50 })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  expect((await bars(ui)).length).toBe(3)
+  await ui.press({ key: 'meters-toggle' } as any)
+
+  expect((await bars(ui)).length).toBe(0)
+  const summary = (await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) as any
+  expect(summary.props.label).toBe('Show processor, memory and graphics')
+  const figures = (await ui.findAll({ type: 'Text' })).filter((t: any) => /^\d+%$/.test(t.text)).map((t: any) => [t.text, t.props.color])
+  expect(figures).toEqual([['97%', 'error'], ['40%', undefined], ['10%', undefined]])
+  expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
+  expect(saved.isMetersCollapsed).toBe(true)
+
+  await ui.press({ key: 'meters-toggle' } as any)
+  expect((await bars(ui)).length).toBe(3)
+  expect(saved.isMetersCollapsed).toBe(false)
+  await ui.unmount()
+})
+
+test('a new session opens the meter box the way it was last left', async ($, on) => {
+  store(on, { isMetersCollapsed: true })
+  mock.clock(on, { now: 123 })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  seed(on)
+  on('command.register', () => ({ value: { command: 'load' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('process.run', () => ran(''))
+  await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  expect((await bars(ui)).length).toBe(0)
+  expect(await buttons(ui)).toContain('Show processor, memory and graphics')
   await ui.unmount()
 })
