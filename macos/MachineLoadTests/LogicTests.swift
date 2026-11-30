@@ -75,3 +75,39 @@ import Testing
     #expect(Settings.staleAfterMs(5) == 30_000)
     #expect(Settings.staleAfterMs(60) == 180_000)
 }
+
+@Test func meterThresholds() {
+    #expect([69, 70, 89, 90].map { severity($0, warnAt: 70, badAt: 90) } == [.calm, .busy, .busy, .overloaded])
+    #expect(severity(nil, warnAt: 70, badAt: 90) == .calm)
+    #expect([74, 75, 90].map { severity($0, warnAt: 75, badAt: 90) } == [.calm, .busy, .overloaded])
+}
+
+@Test func meterRowsNotesAndBorder() throws {
+    let demo = Demo.snapshot
+    let calm = meters(demo)
+    #expect(calm.map(\.label) == ["Processor", "Memory", "Graphics"])
+    #expect(calm.map(\.value) == [78, 69, 12])
+    #expect(calm.map(\.note) == ["47% programs, 31% macOS itself", "31% free", "graphics chip busy"])
+    #expect(calm.map(\.tone) == [.busy, .calm, .calm])
+    #expect((calm[0].own, calm[0].system) == (47, 31))
+    #expect(worstTone(calm) == .busy)
+
+    func edited(_ edit: (inout [String: Any]) -> Void) throws -> Snapshot {
+        var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(SharedFile(snapshot: demo))) as? [String: Any])
+        var snap = try #require(file["snapshot"] as? [String: Any])
+        edit(&snap)
+        file["snapshot"] = snap
+        return try #require(SharedFile.decode(JSONSerialization.data(withJSONObject: file)))
+    }
+    let stretched = meters(try edited { $0["cpuPct"] = 97; $0["cpuSystemPct"] = 50; $0["memFreePct"] = 20 })
+    #expect(stretched[0].note == "47% programs, 50% macOS itself")
+    #expect(stretched.map(\.tone) == [.overloaded, .busy, .calm])
+    #expect(worstTone(stretched) == .overloaded)
+    #expect(worstTone(meters(try edited { $0["cpuPct"] = 10; $0["cpuSystemPct"] = 5 })) == nil)
+
+    let old = try edited { $0["cpuSystemPct"] = nil }
+    #expect(old.cpuSystemPct == nil)
+    #expect(meters(old)[0].note == "busy across all cores")
+    #expect((meters(old)[0].own, meters(old)[0].system) == (78, 0))
+    #expect(meters(try edited { $0["cpuPct"] = NSNull() })[0].note == "busy across all cores")
+}

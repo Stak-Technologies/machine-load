@@ -65,9 +65,19 @@ final class PanelUITests: XCTestCase {
         XCTAssertEqual(text("slowdown"), "174% slower")
         XCTAssertEqual(text("slowdownExample"), "(a 5-min job takes 14 min)")
         XCTAssertEqual(text("loadAverages"), "5 min 21.8 · 15 min 14.2")
-        XCTAssertTrue(text("resources").hasPrefix("CPU 78% · GPU 12% · Memory free 31% · 10 cores"))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Load is how many tasks'")).firstMatch.exists)
         XCTAssertTrue(app.descendants(matching: .any)["chart"].exists)
+    }
+
+    func testMeterBoxShowsProcessorMemoryAndGraphics() {
+        launch()
+        XCTAssertEqual(text("meter.Processor"), "78%")
+        XCTAssertEqual(text("meterNote.Processor"), "47% programs, 31% macOS itself")
+        XCTAssertEqual(text("meter.Memory"), "69%")
+        XCTAssertEqual(text("meterNote.Memory"), "31% free")
+        XCTAssertEqual(text("meter.Graphics"), "12%")
+        XCTAssertEqual(text("meterNote.Graphics"), "graphics chip busy")
+        XCTAssertEqual(text("meterFooter"), "10 cores, 64 programs running right now")
     }
 
     /// XCUITest cannot reach menu bar extras (no status items in the app, Control Center or SystemUIServer), so this opens

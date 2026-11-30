@@ -52,6 +52,8 @@ struct Snapshot: Codable, Hashable {
     let load15: Double
     let cores: Int
     let cpuPct: Double?
+    /// Share of the whole Mac spent in macOS itself; absent in snapshots written before mod 0.1.16.
+    let cpuSystemPct: Double?
     let gpuPct: Double?
     let memFreePct: Double?
     let runnable: Int

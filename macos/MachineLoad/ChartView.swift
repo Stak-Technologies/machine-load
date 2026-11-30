@@ -13,7 +13,7 @@ extension Tone {
     }
 }
 
-private func dynamic(light: NSColor, dark: NSColor) -> Color {
+func dynamic(light: NSColor, dark: NSColor) -> Color {
     Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light })
 }
 
