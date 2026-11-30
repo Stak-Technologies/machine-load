@@ -10,7 +10,7 @@ private let gate = ContainerRow(key: "c1", label: "CI gate (acme-backend)", bran
                                 cpu: 150, memMb: 2048, ageSec: 3600, owner: "Billing API", folder: "acme-backend-billing")
 
 private let snap = Snapshot(
-    at: 1, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, gpuPct: 10, memFreePct: 60, runnable: 20,
+    at: 1, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, cpuSystemPct: nil, gpuPct: 10, memFreePct: 60, runnable: 20,
     sections: [
         LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
             LoadGroup(key: "s1", title: "Billing API", cpu: 60, procs: [row("p1", "Jest test worker", 60)], containers: [gate]),
@@ -75,7 +75,7 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     let builder = LineBuilder()
     var view = ViewState()
     _ = builder.build(snap, view)
-    let swapped = Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, gpuPct: nil, memFreePct: nil, runnable: 1,
+    let swapped = Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, cpuSystemPct: nil, gpuPct: nil, memFreePct: nil, runnable: 1,
                            sections: [LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
                                LoadGroup(key: "s1", title: "Billing API", cpu: 5, procs: [], containers: []),
                                LoadGroup(key: "s2", title: "Mobile release", cpu: 80, procs: [], containers: []),
