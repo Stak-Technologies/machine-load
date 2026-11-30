@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		01F55F989175F683D8F12334 /* PanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2CE4C96C4922E16420DC5E2 /* PanelView.swift */; };
+		17D690924FD89DC599F128FD /* MeterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BCDFAEA04581A4A0A62E554 /* MeterView.swift */; };
 		44DB57F88AC017C50AF27556 /* demo.json in Resources */ = {isa = PBXBuildFile; fileRef = B39D8980A47FBAAF94A1E43F /* demo.json */; };
 		45D2BEEEF8AD613AA5F565C3 /* ChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C06F60395024791E880F435 /* ChartView.swift */; };
 		549F4F835DBFC09FEB5DE7A6 /* PanelUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8371C5EE97C55D283293CC88 /* PanelUITests.swift */; };
@@ -46,6 +47,7 @@
 		6C1B244CF8E91AF0B7668076 /* Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lines.swift; sourceTree = "<group>"; };
 		8371C5EE97C55D283293CC88 /* PanelUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelUITests.swift; sourceTree = "<group>"; };
 		84E87EB3C4C9959A64BAB4C4 /* LogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogicTests.swift; sourceTree = "<group>"; };
+		8BCDFAEA04581A4A0A62E554 /* MeterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeterView.swift; sourceTree = "<group>"; };
 		A5DA918D5102336D324B6304 /* MachineLoad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MachineLoad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A9773A7FC564493DB2B1E0D1 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		B39D8980A47FBAAF94A1E43F /* demo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = demo.json; sourceTree = "<group>"; };
@@ -92,6 +94,7 @@
 				6C1B244CF8E91AF0B7668076 /* Lines.swift */,
 				596863CA53F068389795EEA8 /* Logic.swift */,
 				66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */,
+				8BCDFAEA04581A4A0A62E554 /* MeterView.swift */,
 				C1D40A10DAEC921A54E0F75D /* Model.swift */,
 				C2CE4C96C4922E16420DC5E2 /* PanelView.swift */,
 				A9773A7FC564493DB2B1E0D1 /* Store.swift */,
@@ -249,6 +252,7 @@
 				B230E4889963E6A3D443552D /* Lines.swift in Sources */,
 				B7F557B279D06A69DD66C96C /* Logic.swift in Sources */,
 				C982B0F58BECA90BFF0120E3 /* MachineLoadApp.swift in Sources */,
+				17D690924FD89DC599F128FD /* MeterView.swift in Sources */,
 				8E01FF6FA8284A257FAB7B97 /* Model.swift in Sources */,
 				01F55F989175F683D8F12334 /* PanelView.swift in Sources */,
 				9465FFC534FBA86699447B6E /* Store.swift in Sources */,

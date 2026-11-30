@@ -87,3 +87,44 @@ func arrange<T>(_ previous: [String]?, _ items: [T], keyOf: (T) -> String, compa
     let added = sorted.filter { place[keyOf($0)] == nil }
     return kept + added
 }
+
+/// `severity()` in hooks/sample.ts: no value reads as calm.
+func severity(_ value: Double?, warnAt: Double, badAt: Double) -> Tone {
+    guard let value else { return .calm }
+    return value >= badAt ? .overloaded : value >= warnAt ? .busy : .calm
+}
+
+/// One row of the mod's meter box (`meters()` in hooks/register.tsx).
+struct Meter: Equatable {
+    let label: String
+    let value: Double?
+    let tone: Tone
+    let note: String
+    /// The bar's solid share and the lighter macOS share after it, both in percent of the bar.
+    let own: Double
+    let system: Double
+}
+
+func meters(_ snap: Snapshot) -> [Meter] {
+    func meter(_ label: String, _ value: Double?, _ warnAt: Double, _ badAt: Double, _ note: String, system: Double = 0) -> Meter {
+        let filled = max(0, min(100, value ?? 0))
+        return Meter(label: label, value: value, tone: severity(value, warnAt: warnAt, badAt: badAt), note: note,
+                     own: max(0, filled - system), system: min(system, filled))
+    }
+    let used = snap.memFreePct.map { 100 - $0 }
+    let cpuNote = if let cpu = snap.cpuPct, let sys = snap.cpuSystemPct {
+        "\(jsRound(cpu - sys))% programs, \(jsRound(sys))% macOS itself"
+    } else {
+        "busy across all cores"
+    }
+    return [
+        meter("Processor", snap.cpuPct, 70, 90, cpuNote, system: snap.cpuSystemPct ?? 0),
+        meter("Memory", used, 75, 90, "\(pct(snap.memFreePct)) free"),
+        meter("Graphics", snap.gpuPct, 70, 90, "graphics chip busy"),
+    ]
+}
+
+/// The box border's tone: the worst row, or nil when every row is calm.
+func worstTone(_ rows: [Meter]) -> Tone? {
+    rows.contains { $0.tone == .overloaded } ? .overloaded : rows.contains { $0.tone == .busy } ? .busy : nil
+}

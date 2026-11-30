@@ -44,6 +44,7 @@ export const DEMO_SNAPSHOT: Snapshot = {
   load15: 14.2,
   cores: 10,
   cpuPct: 78,
+  cpuSystemPct: 31,
   gpuPct: 12,
   memFreePct: 31,
   runnable: 64,

@@ -4,7 +4,7 @@ const HOME = '/Users/tester'
 const SETTINGS = `${HOME}/.claude/state/machine-load-settings.json`
 const row = (key: string, label: string, cpu: number) => ({ key, pid: 1, label, folder: null, cpu, memMb: 10, ageSec: 60, containers: [] })
 const SNAP = {
-  at: 60_000, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, gpuPct: 10, memFreePct: 60, runnable: 20,
+  at: 60_000, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, cpuSystemPct: 20, gpuPct: 10, memFreePct: 60, runnable: 20,
   history: [{ at: 0, load: 5 }, { at: 60_000, load: 18.4 }],
   sections: [
     { key: 'sessions', title: 'Claude sessions', cpu: 90, groups: [
@@ -23,6 +23,17 @@ function seed(on: any, snap: object = SNAP) {
 }
 const ran = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 const texts = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
+const charts = async (ui: any) => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => s.props.alt.startsWith('Load over'))
+const bars = async (ui: any): Promise<any[]> => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => /^(Processor|Memory|Graphics) /.test(s.props.alt))
+const meterBox = async (ui: any) => (await ui.findAll({ type: 'Box' } as any)).filter((b: any) => b.props.borderStyle === 'round')
+function store(on: any, entries: Record<string, unknown> = {}) {
+  on('store.get', (_: unknown, e: { key: string }) => ({ value: entries[e.key] }))
+  on('store.set', (_: unknown, e: { key: string; value: unknown }) => {
+    entries[e.key] = e.value
+    return { value: undefined }
+  })
+  return entries
+}
 const buttons = async (ui: any) => (await ui.findAll({ type: 'Button' })).map((b: any) => b.props.label)
 
 test('the header shows the load, its verdict, the slowdown and the 5 and 15 minute averages', async ($, on) => {
@@ -34,8 +45,7 @@ test('the header shows the load, its verdict, the slowdown and the 5 and 15 minu
   expect(all.includes('84% slower')).toBe(true)
   expect(all.includes('(a 5-min job takes 9 min)')).toBe(true)
   expect(all.includes('5 min 10.0 · 15 min 8.0')).toBe(true)
-  expect(/CPU 50% · GPU 10% · Memory free 60% · 10 cores/.test(all)).toBe(true)
-  expect((await ui.find({ type: 'Svg' } as any)) !== undefined).toBe(true)
+  expect((await charts(ui)).length).toBe(1)
   await ui.unmount()
 })
 
@@ -51,7 +61,7 @@ test('a calm Mac says No slowdown and has no example line', async ($, on) => {
 test('the chart waits for a second point of history', async ($, on) => {
   seed(on, { ...SNAP, history: [{ at: 0, load: 5 }] })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
-  expect((await ui.find({ type: 'Svg' } as any)) === undefined).toBe(true)
+  expect((await charts(ui)).length).toBe(0)
   await ui.unmount()
 })
 
@@ -169,5 +179,68 @@ test('/load opens the pane with the table showing, sorted by CPU', async ($, on)
   const labels = await buttons(ui)
   expect(labels.includes('Hide details')).toBe(true)
   expect(labels.includes('CPU ↓')).toBe(true)
+  await ui.unmount()
+})
+
+test('the meters show processor, memory and graphics with bars colored by how stretched each is', async ($, on) => {
+  seed(on)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  const all = await texts(ui)
+  for (const line of ['Processor', '30% programs, 20% macOS itself', 'Memory', '60% free', 'Graphics', '10 cores, 20 programs running right now']) {
+    expect(all.includes(line)).toBe(true)
+  }
+
+  expect((await bars(ui)).map((s: any) => s.props.alt)).toEqual(['Processor 50%', 'Memory 40%', 'Graphics 10%'])
+  expect((await bars(ui)).every((s: any) => s.props.source.includes('#2f9e5b'))).toBe(true)
+  expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual([undefined])
+  await ui.unmount()
+})
+
+test('a stretched meter turns amber or red and the box border takes the worst color', async ($, on) => {
+  seed(on, { ...SNAP, cpuPct: 97, cpuSystemPct: 50, memFreePct: 20 })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  const all = await texts(ui)
+  expect(all.includes('47% programs, 50% macOS itself')).toBe(true)
+  const [cpu, mem] = await bars(ui)
+  expect(cpu.props.source.includes('#d64545') && cpu.props.source.includes('opacity="0.45"')).toBe(true)
+  expect(mem.props.source.includes('#c98a12')).toBe(true)
+  expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
+  await ui.unmount()
+})
+
+test('the meter box collapses to one line of colored figures and back, and remembers it', async ($, on) => {
+  const saved = store(on)
+  seed(on, { ...SNAP, cpuPct: 97, cpuSystemPct: 50 })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  expect((await bars(ui)).length).toBe(3)
+  await ui.press({ key: 'meters-toggle' } as any)
+
+  expect((await bars(ui)).length).toBe(0)
+  const summary = (await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) as any
+  // The desktop draws a Button's label; with no label of our own it is the figures themselves.
+  expect(summary.props.label).toBe('Processor 97%   Memory 40%   Graphics 10%')
+  const figures = (await ui.findAll({ type: 'Text' })).filter((t: any) => /^\d+%$/.test(t.text)).map((t: any) => [t.text, t.props.color])
+  expect(figures).toEqual([['97%', 'error'], ['40%', undefined], ['10%', undefined]])
+  expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
+  expect(saved.isMetersCollapsed).toBe(true)
+
+  await ui.press({ key: 'meters-toggle' } as any)
+  expect((await bars(ui)).length).toBe(3)
+  expect(saved.isMetersCollapsed).toBe(false)
+  await ui.unmount()
+})
+
+test('a new session opens the meter box the way it was last left', async ($, on) => {
+  store(on, { isMetersCollapsed: true })
+  mock.clock(on, { now: 123 })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  seed(on)
+  on('command.register', () => ({ value: { command: 'load' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('process.run', () => ran(''))
+  await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  expect((await bars(ui)).length).toBe(0)
+  expect((await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) !== undefined).toBe(true)
   await ui.unmount()
 })
