@@ -147,6 +147,9 @@ final class PanelUITests: XCTestCase {
     func testDockerDrillDownCreditsContainersToSessions() {
         launch()
         openDetails()
+        // With the sessions section open, Docker's rows sat at the bottom of the table and a gate run failed to find them.
+        row("Claude sessions (3)").click()
+        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
         row("Mac apps and system (1)").click()
         let docker = row("Docker Linux VM (all containers)")
         XCTAssertTrue(docker.waitForExistence(timeout: 5))
