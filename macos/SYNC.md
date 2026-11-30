@@ -34,7 +34,7 @@ Last mod commit checked: `9d2fab2` (v0.1.14)
 | Footer note (CPU %, Docker, fan speed) | `register.tsx` | `PanelView.swift` | done |
 | Demo data (`/load demo`) | `hooks/demo.ts` | `demo.json` (generated from demo.ts) | done |
 | Sampling (`sample.ts`, `tick`) | `sample.ts`, `register.tsx` | — (v2 decision) | n/a |
-| Keep open / pop-out window | — | `MachineLoadApp.swift` | done (Swift only) |
+| Pop out window | — | `MachineLoadApp.swift` | done (Swift only) |
 | Stale-table state ("last measured N s ago", > 30 s) | — | `Store.swift` | done (Swift only) |
 | Live headline load from `getloadavg()` | — | `Store.swift` | done (Swift only) |
 | Unique row IDs (container appears twice at the same depth) | `details.tsx` `${parent}/${c.key}` (b331931) | parent-path IDs | done |

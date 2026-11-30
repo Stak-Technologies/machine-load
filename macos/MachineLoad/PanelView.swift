@@ -70,9 +70,11 @@ struct PanelView: View {
                     .help("Made-up sessions, safe for screenshots")
                 Spacer()
                 if !isWindow {
-                    Button("Keep open") {
+                    Button {
                         openWindow(id: "panel")
                         NSApp.activate()
+                    } label: {
+                        Label("Pop out", systemImage: "arrow.up.forward.square")
                     }
                     .help("Open this panel in a window you can move and resize")
                 }

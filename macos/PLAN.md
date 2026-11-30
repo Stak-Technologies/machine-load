@@ -55,7 +55,7 @@ No changes to `hooks/`, `types/`, `.claude-plugin/` or `tests/`.
 | Docker drill-down | container rows under the Docker VM row and under the owning session | Shows branch · step · "from <session>" or "in Docker", running time, CPU, memory. |
 | Footer note on CPU %, Docker, fan speed | same text | |
 | `/load demo` | "Demo data" toggle in the panel | Same made-up snapshot, as JSON generated from `demo.ts`. |
-| — (Swift only) | "Keep open" button | Opens the same view in a normal window you can move and resize. |
+| — (Swift only) | "Pop out" button | Opens the same view in a normal window you can move and resize. |
 | — (Swift only) | Stale-table state | File missing or older than 30 s: table greyed with "Table last measured N s ago (needs a Claude session with the mod open)". Not "no session is measuring": under heavy load the mod skips writes, so that would be false. |
 | — (Swift only) | Quit button, no Dock icon (`LSUIElement`) | A window-style menu bar app has no menu, so Quit must be in the panel. |
 
@@ -116,7 +116,7 @@ bar. Do the full port only if, after using v1, you miss the table with Claude cl
 - The file is re-read every 5 s by polling. A file watcher would keep watching the old file after the mod's
   write-then-rename and silently stop.
 - `project.yml` is the source of the Xcode project; never edit the project in Xcode, or the next regenerate drops it.
-- "Keep open" brings the app to the front, or the window would open behind other apps.
+- "Pop out" brings the app to the front, or the window would open behind other apps.
 
 ## Decisions for Michael (each with a recommendation)
 
