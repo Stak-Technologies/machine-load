@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, explain, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuTime, parseRefreshSeconds } from '../hooks/sample'
+import { arrange, buildSnapshot, describe, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuTime, parseRefreshSeconds } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -188,4 +188,12 @@ test('the shared refresh setting accepts only 5, 10, 30 or 60 seconds', async ()
   expect(parseRefreshSeconds('{"refreshSeconds": "30"}')).toBe(10)
   expect(parseRefreshSeconds('')).toBe(10)
   expect(parseRefreshSeconds('not json')).toBe(10)
+})
+
+test('running time reads in seconds, minutes, hours and days', async () => {
+  expect(formatAge(null)).toBe('')
+  expect(formatAge(42)).toBe('42s')
+  expect(formatAge(600)).toBe('10m')
+  expect(formatAge(3 * 3600 + 120)).toBe('3h 2m')
+  expect(formatAge(2 * 86400 + 5 * 3600)).toBe('2d 5h')
 })
