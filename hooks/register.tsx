@@ -149,7 +149,7 @@ const settingsFile = () => `${home}/.claude/state/machine-load-settings.json`
 
 async function saveRefreshSeconds($: Engine, seconds: number) {
   await update($, refreshSeconds, () => seconds)
-  if (!home) return
+  home ||= await run($, ['sh', '-c', 'printf %s "$HOME"'])
   const file = settingsFile()
   const temp = `${file}.${await $.clock.now()}.tmp`
   await $.fs.write(temp, JSON.stringify({ refreshSeconds: seconds }))
