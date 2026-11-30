@@ -6,8 +6,9 @@ bar, and on click the same panel as the mod, with the sortable, searchable "What
 ![The menu bar panel showing demo data](screenshot-demo.png)
 
 The load number comes straight from the Mac. The chart and table come from `~/.claude/state/machine-load-v2.json`,
-which the mod writes every 10 seconds, so they need at least one Claude Code session with the mod open. When that file
-is more than 30 seconds old, the panel says how old it is.
+which the mod writes at the chosen refresh rate (5, 10, 30 or 60 seconds; default 10, shared with the mod), so they need
+at least one Claude Code session with the mod open. When that file misses three writes (never under 30 seconds), the
+panel says how old it is.
 
 ## Build and run
 
