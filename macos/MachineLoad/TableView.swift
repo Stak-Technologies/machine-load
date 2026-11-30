@@ -18,7 +18,7 @@ struct TableView: View {
                     .help(isAllOpen ? "Collapse all sections" : "Expand all sections")
             }
             Table(lines, sortOrder: sortOrder) {
-                TableColumn("Name", value: \Line.name) { line in NameCell(line: line) }
+                TableColumn("Name", value: \Line.name) { line in NameCell(store: store, line: line) }
                     .width(min: 200)
                 TableColumn("Running", value: \Line.ageSort) { line in
                     Text(verbatim: formatAge(line.age)).monospacedDigit().foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
@@ -76,8 +76,9 @@ struct TableView: View {
     }
 }
 
+/// Gets the store passed in: macOS Table cells can lose environment values while re-sorting, which crashed SwiftUI.
 private struct NameCell: View {
-    @Environment(Store.self) private var store
+    let store: Store
     let line: Line
 
     var body: some View {
