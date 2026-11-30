@@ -4,15 +4,20 @@ import Observation
 @MainActor
 @Observable
 final class Store {
-    static let fileURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-v2.json")
-    static let settingsURL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-settings.json")
+    /// UI tests set this to a temp folder: they feed their own snapshot and never change Michael's real refresh setting or
+    /// demo choice.
+    static let testDir = ProcessInfo.processInfo.environment["MACHINE_LOAD_TEST_DIR"].map { URL(fileURLWithPath: $0) }
+    static let fileURL = testDir?.appending(path: "machine-load-v2.json")
+        ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-v2.json")
+    static let settingsURL = testDir?.appending(path: "machine-load-settings.json")
+        ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/state/machine-load-settings.json")
 
     /// The last snapshot the mod wrote, however old.
     private(set) var file: Snapshot?
     private(set) var live: (load1: Double, load5: Double, load15: Double)?
     private(set) var now = Date()
     var isDemo = UserDefaults.standard.bool(forKey: "isDemo") {
-        didSet { UserDefaults.standard.set(isDemo, forKey: "isDemo") }
+        didSet { if Self.testDir == nil { UserDefaults.standard.set(isDemo, forKey: "isDemo") } }
     }
     /// Shared with the mod and other sessions; changing it here writes the shared file.
     var refreshSeconds = Settings.refreshSeconds(try? Data(contentsOf: Store.settingsURL)) {

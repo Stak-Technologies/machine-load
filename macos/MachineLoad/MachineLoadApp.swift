@@ -22,13 +22,20 @@ struct MachineLoadApp: App {
 
 private struct MenuLabel: View {
     @Environment(Store.self) private var store
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        if let head = store.headline {
-            Image(nsImage: dot(verdict(head.load1, head.cores).tone.nsColor))
-            Text(verbatim: "Load \(formatLoad(head.load1))")
-        } else {
-            Text("Load …")
+        Group {
+            if let head = store.headline {
+                Image(nsImage: dot(verdict(head.load1, head.cores).tone.nsColor))
+                Text(verbatim: "Load \(formatLoad(head.load1))")
+            } else {
+                Text("Load …")
+            }
+        }
+        // UI tests launch with -openPanelWindow YES: a menu bar panel has no window for them to drive until clicked.
+        .onAppear {
+            if UserDefaults.standard.bool(forKey: "openPanelWindow") { openWindow(id: "panel") }
         }
     }
 
