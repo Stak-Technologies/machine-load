@@ -384,7 +384,8 @@ function meters($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: 
   if (isCollapsed) {
     return (
       <Box key="meters" borderStyle="round" borderColor={worst} paddingX={1}>
-        <Button key="meters-toggle" label="Show processor, memory and graphics" plain onPress={toggle}>
+        {/* No label: a desktop draws the label, so an explicit one replaced the figures. */}
+        <Button key="meters-toggle" plain onPress={toggle}>
           {rows.flatMap((r, i) => [i > 0 ? '   ' : '', `${r.label} `, figure(r)])}
         </Button>
       </Box>

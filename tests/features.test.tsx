@@ -217,7 +217,8 @@ test('the meter box collapses to one line of colored figures and back, and remem
 
   expect((await bars(ui)).length).toBe(0)
   const summary = (await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) as any
-  expect(summary.props.label).toBe('Show processor, memory and graphics')
+  // The desktop draws a Button's label; with no label of our own it is the figures themselves.
+  expect(summary.props.label).toBe('Processor 97%   Memory 40%   Graphics 10%')
   const figures = (await ui.findAll({ type: 'Text' })).filter((t: any) => /^\d+%$/.test(t.text)).map((t: any) => [t.text, t.props.color])
   expect(figures).toEqual([['97%', 'error'], ['40%', undefined], ['10%', undefined]])
   expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
@@ -240,6 +241,6 @@ test('a new session opens the meter box the way it was last left', async ($, on)
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   expect((await bars(ui)).length).toBe(0)
-  expect(await buttons(ui)).toContain('Show processor, memory and graphics')
+  expect((await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) !== undefined).toBe(true)
   await ui.unmount()
 })
