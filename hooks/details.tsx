@@ -64,10 +64,11 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
   }
 
   const setView = (change: (v: View) => View) => update($, viewAtom, change)
-  const toggleIn = (list: 'collapsed' | 'expanded', key: string) =>
-    setView(v => ({ ...v, [list]: v[list].includes(key) ? v[list].filter(k => k !== key) : [...v[list], key] }))
-  const isOpen = (key: string) => isSearching || !view.collapsed.includes(key)
-  const isExpanded = (key: string) => isSearching || view.expanded.includes(key)
+  const toggle = (key: string) =>
+    setView(v => ({ ...v, flipped: v.flipped.includes(key) ? v.flipped.filter(k => k !== key) : [...v.flipped, key] }))
+  const isShown = (key: string) => view.isOpenByDefault !== view.flipped.includes(key)
+  const isOpen = (key: string) => isSearching || isShown(key)
+  const isExpanded = isOpen
   const containerHit = (c: ContainerRow) => matches(query, c.label, c.branch, c.step, c.owner, c.folder)
 
   const lines: Line[] = []
@@ -95,7 +96,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
         age: proc.ageSec,
         cpu: proc.cpu,
         mem: proc.memMb,
-        toggle: hasContainers ? { isOpen: isExpanded(proc.key), onPress: () => toggleIn('expanded', proc.key) } : undefined,
+        toggle: hasContainers ? { isOpen: isExpanded(proc.key), onPress: () => toggle(proc.key) } : undefined,
       })
       if (hasContainers && isExpanded(proc.key)) {
         const shown = proc.containers.filter(c => !isSearching || matches(query, proc.label) || containerHit(c))
@@ -123,7 +124,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
       cpu: groups.reduce((sum, g) => sum + g.cpu, 0),
       mem: groups.reduce((sum, g) => sum + groupMetric(g).mem, 0),
       isBold: true,
-      toggle: { isOpen: sectionOpen, onPress: () => toggleIn('collapsed', section.key) },
+      toggle: { isOpen: sectionOpen, onPress: () => toggle(section.key) },
     })
     if (!sectionOpen) continue
     const isFlat = section.key === 'system'
@@ -140,7 +141,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
         age: metric.age < 0 ? null : metric.age,
         cpu: group.cpu,
         mem: metric.mem,
-        toggle: { isOpen: isOpen(group.key), onPress: () => toggleIn('collapsed', group.key) },
+        toggle: { isOpen: isOpen(group.key), onPress: () => toggle(group.key) },
       })
       if (isOpen(group.key)) addGroup(group, 2)
     }
@@ -148,7 +149,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
 
   const collapsible = snap.sections.flatMap(s => [s.key, ...s.groups.map(g => g.key)])
   const expandable = snap.sections.flatMap(s => s.groups.flatMap(g => g.procs.filter(p => p.containers.length > 0).map(p => p.key)))
-  const isAllOpen = view.collapsed.length === 0 && expandable.every(key => view.expanded.includes(key))
+  const isAllOpen = collapsible.every(isShown) && expandable.every(isShown)
 
   const pressHeader = (column: SortColumn) =>
     setView(v => ({
@@ -175,7 +176,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
             variant="secondary"
             label={isAllOpen ? 'Collapse all' : 'Expand all'}
             onPress={() =>
-              setView(v => (isAllOpen ? { ...v, collapsed: [...collapsible], expanded: [] } : { ...v, collapsed: [], expanded: [...expandable] }))
+              setView(v => ({ ...v, isOpenByDefault: !isAllOpen, flipped: [] }))
             }
           >
             {isAllOpen ? '⇈' : '⇊'}

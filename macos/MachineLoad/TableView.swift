@@ -89,7 +89,7 @@ private struct NameCell: View {
         VStack(alignment: .leading, spacing: 1) {
             if let toggle = line.toggle {
                 Button {
-                    store.view.toggle(toggle.list, toggle.key)
+                    store.view.toggle(toggle.key)
                 } label: {
                     Text(verbatim: "\(toggle.isOpen ? "▾" : "▸") \(line.name)").fontWeight(line.isBold ? .semibold : .regular)
                 }

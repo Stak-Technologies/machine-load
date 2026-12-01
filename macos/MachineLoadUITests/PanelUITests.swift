@@ -163,24 +163,25 @@ final class PanelUITests: XCTestCase {
     func testSectionCollapsesAndExpandAllOpensDocker() {
         launch()
         openDetails()
+        XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
         row("Claude sessions (3)").click()
         XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
+        app.buttons["expandAll"].click()
+        XCTAssertEqual(app.buttons["expandAll"].label, "Expand all")
+        XCTAssertFalse(row("Spotlight indexing").exists)
         app.buttons["expandAll"].click()
         XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
         XCTAssertTrue(row("Spotlight indexing").exists)
         XCTAssertTrue(row("from \(Self.billing)").exists)
         XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
-        app.buttons["expandAll"].click()
-        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
-        XCTAssertFalse(row("Spotlight indexing").exists)
     }
 
     func testDockerDrillDownCreditsContainersToSessions() {
         launch()
         openDetails()
-        // With the sessions section open, Docker's rows sat at the bottom of the table and a gate run failed to find them.
-        row("Claude sessions (3)").click()
-        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        app.buttons["expandAll"].click()
         row("Mac apps and system (1)").click()
         let docker = row("Docker Linux VM (all containers)")
         XCTAssertTrue(docker.waitForExistence(timeout: 5))

@@ -2,8 +2,8 @@ import type { View } from '../types'
 
 export const DEFAULT_VIEW: View = {
   sort: { column: 'cpu', isDescending: true },
-  collapsed: ['system'],
-  expanded: [],
+  isOpenByDefault: true,
+  flipped: [],
   query: '',
   resorts: 0,
 }
