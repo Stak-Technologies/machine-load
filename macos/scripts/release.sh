@@ -1,9 +1,32 @@
 #!/bin/sh
 # Builds a Developer ID-signed, notarized MachineLoad.app and attaches it to a draft GitHub Release.
-# Usage: macos/scripts/release.sh 0.1.0
+# Usage: macos/scripts/release.sh 0.1.0           # build, notarize, draft the release
+#        macos/scripts/release.sh publish 0.1.0   # publish that draft, then point the Homebrew cask at it
 # One-time setup: a "Developer ID Application" certificate in the login keychain, and
 #   xcrun notarytool store-credentials machine-load-notary --apple-id <id> --team-id BUJP265MBU
 set -e
+if [ "$1" = publish ]; then
+  VERSION="$2"
+  [ -n "$VERSION" ] || { echo "usage: $0 publish <version>" >&2; exit 1; }
+  TAG="macos-v$VERSION"
+  gh release edit "$TAG" --repo Stak-Technologies/machine-load --draft=false --latest
+  TMP=$(mktemp -d)
+  trap 'rm -rf "$TMP"' EXIT
+  # Hash the public download, not the local build, so the cask matches what brew fetches.
+  curl -fsSL -o "$TMP/app.zip" "https://github.com/Stak-Technologies/machine-load/releases/download/$TAG/MachineLoad-$VERSION.zip"
+  SHA=$(shasum -a 256 "$TMP/app.zip" | cut -d' ' -f1)
+  gh repo clone Stak-Technologies/homebrew-tap "$TMP/tap" -- -q
+  CASK="$TMP/tap/Casks/machine-load.rb"
+  sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$CASK"
+  if git -C "$TMP/tap" diff --quiet; then
+    echo "Cask already at $VERSION ($SHA)."
+  else
+    git -C "$TMP/tap" commit -qam "machine-load $VERSION"
+    git -C "$TMP/tap" push -q
+    echo "Cask bumped to $VERSION ($SHA)."
+  fi
+  exit 0
+fi
 VERSION="$1"
 [ -n "$VERSION" ] || { echo "usage: $0 <version>" >&2; exit 1; }
 TEAM=BUJP265MBU
@@ -36,4 +59,4 @@ spctl --assess --type execute -vv "$APP"
 
 gh release create "$TAG" "$ZIP" --draft --title "Machine Load for Mac $VERSION" \
   --notes "Menu bar app for machine-load. Unzip, move MachineLoad.app to Applications and open it. Needs macOS 14+ and the machine-load Claude Code mod installed."
-echo "Draft release $TAG created. Publish it on GitHub when ready."
+echo "Draft release $TAG created. Publish it and bump the Homebrew cask with: $0 publish $VERSION"
