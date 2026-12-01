@@ -33,7 +33,7 @@ test('the table sorts by CPU, collapses sections and finds work by search', asyn
   expect((await texts()).includes('CPU ↓')).toBe(true)
   const labels = await texts()
   expect(labels.indexOf('▾ Billing API') < labels.indexOf('▾ Mobile release')).toBe(true)
-  expect(labels.includes('▸ Mac apps and system (1)')).toBe(true)
+  expect(labels.includes('▾ Mac apps and system (1)')).toBe(true)
 
   await ui.press({ key: 't-s1' } as any)
   expect((await texts()).includes('▸ Billing API')).toBe(true)
@@ -49,24 +49,26 @@ test('the table sorts by CPU, collapses sections and finds work by search', asyn
   await ui.unmount()
 })
 
-test('expand all opens every section and Docker; collapse all closes them', async ($, on) => {
+test('first open is fully expanded, so one press collapses all and one more expands all', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
   await ui.press({ key: 'details' } as any)
 
-  expect((await labels()).includes('Expand all')).toBe(true)
-  await ui.press({ key: 'toggle-all' } as any)
   const open = await labels()
+  expect(open.includes('Collapse all')).toBe(true)
   expect(open.includes('▾ Mac apps and system (1)')).toBe(true)
   expect(open.includes('▾ Docker Linux VM (all containers)')).toBe(true)
-  expect(open.includes('Collapse all')).toBe(true)
 
   await ui.press({ key: 'toggle-all' } as any)
   const shut = await labels()
+  expect(shut.includes('Expand all')).toBe(true)
   expect(shut.includes('▸ Claude sessions (2)')).toBe(true)
   expect(shut.includes('▸ Mac apps and system (1)')).toBe(true)
   expect(shut.some((l: string) => l.includes('Billing API'))).toBe(false)
+
+  await ui.press({ key: 'toggle-all' } as any)
+  expect((await labels()).includes('Collapse all')).toBe(true)
   await ui.unmount()
 })
 
@@ -102,7 +104,6 @@ test('a container listed under its session and under Docker gets two distinct ro
   on('state.get', { plugin: 'machine-load', key: 'snapshot' }, () => ({ value: { value: { shape: 'snapshot-2', value: both }, version: 1 } }))
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   await ui.press({ key: 'details' } as any)
-  await ui.press({ key: 'toggle-all' } as any)
 
   const rowKeys = (await ui.findAll({ type: 'Box' } as any)).map((b: any) => String(b.key ?? b.props?.key ?? '')).filter((k: string) => k.startsWith('r-'))
   const gateRows = rowKeys.filter((k: string) => k.endsWith('/c1'))

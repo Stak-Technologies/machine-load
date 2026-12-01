@@ -8,8 +8,10 @@ enum SortColumn: String { case name, age, cpu, mem }
 struct ViewState: Equatable {
     var column: SortColumn = .cpu
     var isDescending = true
-    var collapsed: [String] = ["system"]
-    var expanded: [String] = []
+    /// Whether a section, session or program shows open when untouched; Expand all / Collapse all set it, so rows that appear later follow it.
+    var isOpenByDefault = true
+    /// Keys toggled away from that default.
+    var flipped: [String] = []
     var query = ""
     var resorts = 0
 
@@ -27,27 +29,19 @@ struct ViewState: Equatable {
         resorts += 1
     }
 
-    enum ToggleList { case collapsed, expanded }
-
-    mutating func toggle(_ list: ToggleList, _ key: String) {
-        switch list {
-        case .collapsed: collapsed = collapsed.contains(key) ? collapsed.filter { $0 != key } : collapsed + [key]
-        case .expanded: expanded = expanded.contains(key) ? expanded.filter { $0 != key } : expanded + [key]
-        }
+    mutating func toggle(_ key: String) {
+        flipped = flipped.contains(key) ? flipped.filter { $0 != key } : flipped + [key]
     }
 
+    func isShown(_ key: String) -> Bool { isOpenByDefault != flipped.contains(key) }
+
     func isAllOpen(_ snap: Snapshot) -> Bool {
-        collapsed.isEmpty && Self.expandable(snap).allSatisfy(expanded.contains)
+        snap.sections.flatMap { [$0.key] + $0.groups.map(\.key) }.allSatisfy(isShown) && Self.expandable(snap).allSatisfy(isShown)
     }
 
     mutating func toggleAll(_ snap: Snapshot) {
-        if isAllOpen(snap) {
-            collapsed = snap.sections.flatMap { [$0.key] + $0.groups.map(\.key) }
-            expanded = []
-        } else {
-            collapsed = []
-            expanded = Self.expandable(snap)
-        }
+        isOpenByDefault = !isAllOpen(snap)
+        flipped = []
     }
 
     private static func expandable(_ snap: Snapshot) -> [String] {
@@ -57,7 +51,6 @@ struct ViewState: Equatable {
 
 struct Line: Identifiable, Equatable {
     struct Toggle: Equatable {
-        let list: ViewState.ToggleList
         let key: String
         let isOpen: Bool
     }
@@ -120,8 +113,8 @@ final class LineBuilder {
             orders[parent] = result.map(keyOf)
             return result
         }
-        func isOpen(_ key: String) -> Bool { isSearching || !view.collapsed.contains(key) }
-        func isExpanded(_ key: String) -> Bool { isSearching || view.expanded.contains(key) }
+        func isOpen(_ key: String) -> Bool { isSearching || view.isShown(key) }
+        let isExpanded = isOpen
         func containerHit(_ c: ContainerRow) -> Bool { matches(query, c.label, c.branch, c.step, c.owner, c.folder) }
 
         var lines: [Line] = []
@@ -145,7 +138,7 @@ final class LineBuilder {
                 lines.append(Line(
                     id: proc.key, depth: depth, name: proc.label, sub: proc.folder,
                     age: proc.ageSec, cpu: proc.cpu, mem: proc.memMb,
-                    toggle: hasContainers ? Line.Toggle(list: .expanded, key: proc.key, isOpen: isExpanded(proc.key)) : nil
+                    toggle: hasContainers ? Line.Toggle(key: proc.key, isOpen: isExpanded(proc.key)) : nil
                 ))
                 if hasContainers && isExpanded(proc.key) {
                     let shown = proc.containers.filter { !isSearching || matches(query, proc.label) || containerHit($0) }
@@ -171,7 +164,7 @@ final class LineBuilder {
             lines.append(Line(
                 id: section.key, depth: 0, name: "\(section.title) (\(groups.count))",
                 age: nil, cpu: groups.reduce(0) { $0 + $1.cpu }, mem: groups.reduce(0) { $0 + groupMetric($1).mem },
-                isBold: true, toggle: Line.Toggle(list: .collapsed, key: section.key, isOpen: sectionOpen)
+                isBold: true, toggle: Line.Toggle(key: section.key, isOpen: sectionOpen)
             ))
             if !sectionOpen { continue }
             let isFlat = section.key == "system"
@@ -184,7 +177,7 @@ final class LineBuilder {
                 lines.append(Line(
                     id: group.key, depth: 1, name: section.key == "detached" ? "Jobs in \(group.title)" : group.title,
                     age: metric.age < 0 ? nil : metric.age, cpu: group.cpu, mem: metric.mem,
-                    toggle: Line.Toggle(list: .collapsed, key: group.key, isOpen: isOpen(group.key))
+                    toggle: Line.Toggle(key: group.key, isOpen: isOpen(group.key))
                 ))
                 if isOpen(group.key) { addGroup(group, depth: 2) }
             }

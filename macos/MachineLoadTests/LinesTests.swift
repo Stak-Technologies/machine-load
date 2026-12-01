@@ -27,21 +27,21 @@ private let snap = Snapshot(
 
 private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
 
-@Test func defaultViewSortsByCpuWithSystemCollapsed() {
+@Test func defaultViewSortsByCpuAndStartsExpanded() {
     var view = ViewState()
     view.openSorted()
     let lines = LineBuilder().build(snap, view)
     let n = names(lines)
     #expect(n.firstIndex(of: "Billing API")! < n.firstIndex(of: "Mobile release")!)
     #expect(n.contains("Mac apps and system (1)"))
-    #expect(!n.contains("Docker Linux VM (all containers)"))
+    #expect(n.contains("Docker Linux VM (all containers)"))
     #expect(lines.first { $0.id == "s1/c1" }?.sub == "feature/billing · jobs: unit · in Docker")
 }
 
 @Test func collapsingAndSearching() {
     var view = ViewState()
     let builder = LineBuilder()
-    view.toggle(.collapsed, "s1")
+    view.toggle("s1")
     #expect(!names(builder.build(snap, view)).contains("Jest test worker"))
 
     view.query = "mobile release"
@@ -54,20 +54,19 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     #expect(gateLines.contains { $0.sub?.contains("from Billing API") == true })
 }
 
-@Test func expandAllThenCollapseAll() {
+@Test func startsFullyOpenSoOnePressCollapsesAllAndAnotherExpandsAll() {
     var view = ViewState()
+    #expect(view.isAllOpen(snap))
+    #expect(LineBuilder().build(snap, view).contains { $0.id == "p3/c1" })
+    view.toggleAll(snap)
     #expect(!view.isAllOpen(snap))
+    #expect(names(LineBuilder().build(snap, view)) == ["Claude sessions (2)", "Mac apps and system (1)"])
     view.toggleAll(snap)
     #expect(view.isAllOpen(snap))
-    let open = LineBuilder().build(snap, view)
-    #expect(open.contains { $0.id == "p3/c1" })
-    view.toggleAll(snap)
-    #expect(names(LineBuilder().build(snap, view)) == ["Claude sessions (2)", "Mac apps and system (1)"])
 }
 
 @Test func rowIdsAreUniqueWhenAContainerShowsTwice() {
-    var view = ViewState()
-    view.toggleAll(snap)
+    let view = ViewState()
     let ids = LineBuilder().build(snap, view).map(\.id)
     #expect(Set(ids).count == ids.count)
 }

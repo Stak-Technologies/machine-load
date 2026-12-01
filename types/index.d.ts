@@ -56,8 +56,10 @@ export type SortColumn = 'name' | 'age' | 'cpu' | 'mem'
 
 export type View = {
   sort: { column: SortColumn; isDescending: boolean }
-  collapsed: string[]
-  expanded: string[]
+  // Whether a section, session or program shows open when the person has not touched it; Expand all / Collapse all set it, so rows that appear later follow it.
+  isOpenByDefault: boolean
+  // Keys the person toggled away from that default.
+  flipped: string[]
   query: string
   resorts: number
 }

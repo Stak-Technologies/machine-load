@@ -121,11 +121,11 @@ final class PanelUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["footerNote"].exists)
     }
 
-    func testDetailsStartSortedByCpuWithSystemCollapsed() {
+    func testDetailsStartSortedByCpuAndFullyExpanded() {
         launch()
         openDetails()
         XCTAssertEqual(sessionOrder(), [Self.billing, Self.mobile, Self.docs])
-        XCTAssertFalse(row("Spotlight indexing").exists)
+        XCTAssertTrue(row("Spotlight indexing").exists)
     }
 
     func testEachColumnHeaderSortsAndASecondPressReverses() {
@@ -160,27 +160,30 @@ final class PanelUITests: XCTestCase {
         XCTAssertEqual(text("noMatches"), "Nothing running matches “zzz-no-such-job”.")
     }
 
+    // The sessions rows are checked through Docs site refresh: a "from Billing API: ..." container row also ends with the Billing name.
     func testSectionCollapsesAndExpandAllOpensDocker() {
         launch()
         openDetails()
+        XCTAssertTrue(row(Self.docs).waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
         row("Claude sessions (3)").click()
-        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row(Self.docs).waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["expandAll"].label, "Expand all")
         app.buttons["expandAll"].click()
-        XCTAssertTrue(row(Self.billing).waitForExistence(timeout: 5))
+        XCTAssertTrue(row(Self.docs).waitForExistence(timeout: 5))
         XCTAssertTrue(row("Spotlight indexing").exists)
         XCTAssertTrue(row("from \(Self.billing)").exists)
         XCTAssertEqual(app.buttons["expandAll"].label, "Collapse all")
         app.buttons["expandAll"].click()
-        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row(Self.docs).waitForNonExistence(timeout: 5))
         XCTAssertFalse(row("Spotlight indexing").exists)
+        XCTAssertEqual(app.buttons["expandAll"].label, "Expand all")
     }
 
     func testDockerDrillDownCreditsContainersToSessions() {
         launch()
         openDetails()
-        // With the sessions section open, Docker's rows sat at the bottom of the table and a gate run failed to find them.
-        row("Claude sessions (3)").click()
-        XCTAssertTrue(row(Self.billing).waitForNonExistence(timeout: 5))
+        app.buttons["expandAll"].click()
         row("Mac apps and system (1)").click()
         let docker = row("Docker Linux VM (all containers)")
         XCTAssertTrue(docker.waitForExistence(timeout: 5))
