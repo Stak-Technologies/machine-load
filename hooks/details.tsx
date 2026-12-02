@@ -42,7 +42,11 @@ const groupMetric = (g: Group): Metric => ({
 })
 const formatMem = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`)
 
-export function details($: Engine, elements: Elements, snap: Snapshot, view: View) {
+// A session that was open before v0.1.19 still holds the old view shape in $.state; the defaults fill the new keys.
+const current = (v: View): View => ({ ...DEFAULT_VIEW, ...v })
+
+export function details($: Engine, elements: Elements, snap: Snapshot, storedView: View) {
+  const view = current(storedView)
   const { Box, Text, Button, Input } = elements as Elements & { Input: any }
   const isResort = view.resorts !== seenResorts
   seenResorts = view.resorts
@@ -63,7 +67,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, view: Vie
     return result
   }
 
-  const setView = (change: (v: View) => View) => update($, viewAtom, change)
+  const setView = (change: (v: View) => View) => update($, viewAtom, v => change(current(v)))
   const toggle = (key: string) =>
     setView(v => ({ ...v, flipped: v.flipped.includes(key) ? v.flipped.filter(k => k !== key) : [...v.flipped, key] }))
   const isShown = (key: string) => view.isOpenByDefault !== view.flipped.includes(key)
