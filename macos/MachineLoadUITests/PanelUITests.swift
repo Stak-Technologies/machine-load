@@ -101,6 +101,43 @@ final class PanelUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["meterFooter"].exists)
     }
 
+    func testNoDiagnosisBoxWhenProgramsAreTheBusyPart() {
+        launch()
+        XCTAssertTrue(app.staticTexts["meterFooter"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["diagnosis"].exists)
+    }
+
+    /// Runs a real `sleep` as the program to stop, so the second press is checked against an actual SIGTERM.
+    func testDiagnosisStopNeedsASecondPressAndEndsTheProgram() throws {
+        let sleeper = Process()
+        sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        sleeper.arguments = ["300"]
+        try sleeper.run()
+        defer { if sleeper.isRunning { sleeper.terminate() } }
+        let pid = Int(sleeper.processIdentifier)
+        let proc: [String: Any] = ["key": "p1", "pid": pid, "label": "Test sleeper", "folder": NSNull(), "cpu": 1, "memMb": 9000,
+                                   "ageSec": 5, "containers": []]
+        let group: [String: Any] = ["key": "g1", "title": "Billing API", "cpu": 1, "procs": [proc], "containers": []]
+        try writeSnapshot {
+            $0["cpuPct"] = 90; $0["cpuSystemPct"] = 70; $0["compressedGb"] = 25; $0["memTotalGb"] = 64
+            $0["sections"] = [["key": "sessions", "title": "Claude sessions", "cpu": 1, "groups": [group]]]
+        }
+        launch(demo: false)
+        XCTAssertEqual(text("diagnosisHeadline"), "macOS is busy squeezing memory")
+        XCTAssertEqual(text("diagnosisDetail"), "25 GB of 64 GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.")
+        let stop = app.buttons["stop.\(pid)"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertEqual(stop.label, "Stop")
+        stop.click()
+        XCTAssertEqual(stop.label, "Press again to stop")
+        XCTAssertTrue(sleeper.isRunning)
+        stop.click()
+        XCTAssertEqual(text("stopNotice"), "Asked Test sleeper to stop. The load meter updates on the next sample.")
+        let deadline = Date().addingTimeInterval(5)
+        while sleeper.isRunning && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+        XCTAssertFalse(sleeper.isRunning)
+    }
+
     /// XCUITest cannot reach menu bar extras (no status items in the app, Control Center or SystemUIServer), so this opens
     /// the pop-out window through the same `openWindow(id: "panel")` the Pop out button calls.
     func testPanelOpensAsAMovableWindow() {

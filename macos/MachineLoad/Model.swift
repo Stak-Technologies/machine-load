@@ -56,6 +56,9 @@ struct Snapshot: Codable, Hashable {
     let cpuSystemPct: Double?
     let gpuPct: Double?
     let memFreePct: Double?
+    /// What the memory compressor occupies and the Mac's total; absent in snapshots written before mod 0.1.21.
+    let compressedGb: Double?
+    let memTotalGb: Double?
     let runnable: Int
     let sections: [LoadSection]
     let history: [HistoryPoint]

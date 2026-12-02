@@ -20,6 +20,7 @@
 		B230E4889963E6A3D443552D /* Lines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C1B244CF8E91AF0B7668076 /* Lines.swift */; };
 		B7F557B279D06A69DD66C96C /* Logic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 596863CA53F068389795EEA8 /* Logic.swift */; };
 		C982B0F58BECA90BFF0120E3 /* MachineLoadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */; };
+		D6CE7ECB866DDC9B90A0451F /* DiagnosisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C8B01FE64130955DE357B51 /* DiagnosisView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +43,7 @@
 /* Begin PBXFileReference section */
 		2C06F60395024791E880F435 /* ChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartView.swift; sourceTree = "<group>"; };
 		472848AF18D781E693A5182C /* MachineLoadUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MachineLoadUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C8B01FE64130955DE357B51 /* DiagnosisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosisView.swift; sourceTree = "<group>"; };
 		596863CA53F068389795EEA8 /* Logic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic.swift; sourceTree = "<group>"; };
 		66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineLoadApp.swift; sourceTree = "<group>"; };
 		6C1B244CF8E91AF0B7668076 /* Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lines.swift; sourceTree = "<group>"; };
@@ -91,6 +93,7 @@
 			children = (
 				2C06F60395024791E880F435 /* ChartView.swift */,
 				B39D8980A47FBAAF94A1E43F /* demo.json */,
+				4C8B01FE64130955DE357B51 /* DiagnosisView.swift */,
 				6C1B244CF8E91AF0B7668076 /* Lines.swift */,
 				596863CA53F068389795EEA8 /* Logic.swift */,
 				66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */,
@@ -249,6 +252,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				45D2BEEEF8AD613AA5F565C3 /* ChartView.swift in Sources */,
+				D6CE7ECB866DDC9B90A0451F /* DiagnosisView.swift in Sources */,
 				B230E4889963E6A3D443552D /* Lines.swift in Sources */,
 				B7F557B279D06A69DD66C96C /* Logic.swift in Sources */,
 				C982B0F58BECA90BFF0120E3 /* MachineLoadApp.swift in Sources */,

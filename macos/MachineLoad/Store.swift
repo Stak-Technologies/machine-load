@@ -32,6 +32,9 @@ final class Store {
     var isMetersCollapsed: Bool {
         didSet { defaults?.set(isMetersCollapsed, forKey: "isMetersCollapsed") }
     }
+    /// The program whose Stop button was pressed once; a second press on the same one ends it.
+    var pendingStop: Int?
+    var stopNotice: String?
     var isDetailsOpen = false
     var view = ViewState()
 
@@ -64,6 +67,17 @@ final class Store {
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) == 3 { live = (loads[0], loads[1], loads[2]) }
         if let data = try? Data(contentsOf: Self.fileURL), let snap = SharedFile.decode(data) { file = snap }
+    }
+
+    /// First press arms the button, a second press on the same program sends it SIGTERM (never SIGKILL), and only while it is
+    /// still listed outside the system section. Demo programs are made up, so their pids are never signalled.
+    func pressStop(pid: Int, label: String) {
+        guard pendingStop == pid else { pendingStop = pid; return }
+        pendingStop = nil
+        guard !isDemo, pid > 1, let snap = snapshot, isStillStoppable(snap, pid: pid, label: label) else { return }
+        stopNotice = kill(pid_t(pid), SIGTERM) == 0
+            ? "Asked \(label) to stop. The load meter updates on the next sample."
+            : "Could not stop \(label)."
     }
 
     /// What the table, chart and detail line show.

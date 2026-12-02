@@ -128,3 +128,49 @@ func meters(_ snap: Snapshot) -> [Meter] {
 func worstTone(_ rows: [Meter]) -> Tone? {
     rows.contains { $0.tone == .overloaded } ? .overloaded : rows.contains { $0.tone == .busy } ? .busy : nil
 }
+
+/// One of the biggest memory holders listed under a diagnosis.
+struct Holder: Equatable {
+    let pid: Int
+    let label: String
+    let memMb: Double
+    let session: String
+    let isStoppable: Bool
+}
+
+struct Diagnosis: Equatable {
+    enum Cause { case memory, other }
+    let cause: Cause
+    let headline: String
+    let detail: String
+    let holders: [Holder]
+}
+
+/// `diagnoseSystem()` in hooks/sample.ts: shown only when macOS itself, not the programs, keeps the CPU busy.
+/// The app's own process never gets a Stop button.
+func diagnoseSystem(_ snap: Snapshot, ownPid: Int = Int(ProcessInfo.processInfo.processIdentifier)) -> Diagnosis? {
+    guard let system = snap.cpuSystemPct, let cpu = snap.cpuPct, system >= 35, system > cpu - system else { return nil }
+    let all = snap.sections.flatMap { section in
+        section.groups.flatMap { group in
+            group.procs.map { Holder(pid: $0.pid, label: $0.label, memMb: $0.memMb, session: group.title,
+                                     isStoppable: section.key != "system" && $0.pid != ownPid) }
+        }
+    }
+    // Swift's sort is not stable, JavaScript's is; the original position breaks ties the same way.
+    let holders = all.enumerated().sorted { ($0.element.memMb, $1.offset) > ($1.element.memMb, $0.offset) }.prefix(3).map(\.element)
+    if let compressed = snap.compressedGb, let total = snap.memTotalGb, total != 0, compressed / total >= 0.2 {
+        return Diagnosis(
+            cause: .memory, headline: "macOS is busy squeezing memory",
+            detail: "\(toFixed(compressed, 0)) GB of \(toFixed(total, 0)) GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.",
+            holders: holders)
+    }
+    return Diagnosis(
+        cause: .other, headline: "macOS itself is busy, and memory is not the cause",
+        detail: "Likely disk work (Spotlight indexing, backups) or many short programs starting. No single program is charged for it.",
+        holders: holders)
+}
+
+/// `stopProcess` in hooks/register.tsx: a program can be stopped only while it is still the one listed outside the system section.
+func isStillStoppable(_ snap: Snapshot, pid: Int, label: String) -> Bool {
+    snap.sections.contains { $0.key != "system" && $0.groups.contains { $0.procs.contains { $0.pid == pid && $0.label == label } } }
+}

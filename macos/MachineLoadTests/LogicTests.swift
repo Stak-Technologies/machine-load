@@ -111,3 +111,64 @@ import Testing
     #expect((meters(old)[0].own, meters(old)[0].system) == (78, 0))
     #expect(meters(try edited { $0["cpuPct"] = NSNull() })[0].note == "busy across all cores")
 }
+
+private func proc(_ pid: Int, _ label: String, memMb: Double) -> ProcRow {
+    ProcRow(key: "p\(pid)", pid: pid, label: label, folder: nil, cpu: 1, memMb: memMb, ageSec: 60, containers: [])
+}
+
+private func busyMac(cpu: Double, system: Double, compressedGb: Double) -> Snapshot {
+    Snapshot(
+        at: 1, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: cpu, cpuSystemPct: system, gpuPct: nil, memFreePct: nil,
+        compressedGb: compressedGb, memTotalGb: 64, runnable: 1,
+        sections: [
+            LoadSection(key: "sessions", title: "Claude sessions", cpu: 3, groups: [
+                LoadGroup(key: "s1", title: "Billing API", cpu: 2, procs: [proc(11, "Jest test worker", memMb: 4096), proc(12, "Next.js dev server", memMb: 2048)], containers: []),
+                LoadGroup(key: "s2", title: "Mobile release", cpu: 1, procs: [proc(13, "Metro bundler", memMb: 1024), proc(14, "Small helper", memMb: 100)], containers: []),
+            ]),
+            LoadSection(key: "system", title: "Mac apps and system", cpu: 1, groups: [
+                LoadGroup(key: "system", title: "Mac apps and system", cpu: 1, procs: [proc(21, "Safari", memMb: 8192)], containers: []),
+            ]),
+        ],
+        history: []
+    )
+}
+
+@Test func systemCpuIsDiagnosedOnlyWhenMacosNotProgramsIsTheBusyPart() {
+    #expect(diagnoseSystem(busyMac(cpu: 90, system: 20, compressedGb: 30)) == nil)
+    #expect(diagnoseSystem(busyMac(cpu: 60, system: 30, compressedGb: 30)) == nil)
+    #expect(diagnoseSystem(busyMac(cpu: 70, system: 35, compressedGb: 30)) == nil)
+    #expect(diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 25))?.cause == .memory)
+    #expect(diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 2))?.cause == .other)
+
+    let memory = diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 25))
+    #expect(memory?.headline == "macOS is busy squeezing memory")
+    #expect(memory?.detail == "25 GB of 64 GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.")
+    let other = diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 2))
+    #expect(other?.headline == "macOS itself is busy, and memory is not the cause")
+    #expect(other?.detail == "Likely disk work (Spotlight indexing, backups) or many short programs starting. No single program is charged for it.")
+}
+
+@Test func diagnosisListsTheThreeBiggestHoldersAndStopsOnlyProgramsOutsideTheSystemSection() {
+    let found = diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 25), ownPid: 12)
+    #expect(found?.holders.map(\.label) == ["Safari", "Jest test worker", "Next.js dev server"])
+    #expect(found?.holders.map(\.isStoppable) == [false, true, false])
+    #expect(found?.holders.map(\.session) == ["Mac apps and system", "Billing API", "Billing API"])
+}
+
+@Test func oldSnapshotsWithoutMemoryFieldsAreOtherNotMemory() throws {
+    let old = Snapshot(at: 1, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 90, cpuSystemPct: 70, gpuPct: nil, memFreePct: nil,
+                       compressedGb: nil, memTotalGb: nil, runnable: 1, sections: [], history: [])
+    #expect(diagnoseSystem(old)?.cause == .other)
+    let json = try JSONSerialization.data(withJSONObject: ["snapshot": ["at": 1, "load1": 1, "load5": 1, "load15": 1, "cores": 10, "cpuPct": 90,
+        "gpuPct": NSNull(), "memFreePct": NSNull(), "runnable": 1, "sections": [], "history": []] as [String: Any]])
+    let decoded = try #require(SharedFile.decode(json))
+    #expect(decoded.compressedGb == nil && decoded.memTotalGb == nil)
+}
+
+@Test func aProgramCanBeStoppedOnlyWhileItIsStillListedOutsideTheSystemSection() {
+    let snap = busyMac(cpu: 90, system: 70, compressedGb: 25)
+    #expect(isStillStoppable(snap, pid: 11, label: "Jest test worker"))
+    #expect(!isStillStoppable(snap, pid: 11, label: "Something else"))
+    #expect(!isStillStoppable(snap, pid: 99, label: "Jest test worker"))
+    #expect(!isStillStoppable(snap, pid: 21, label: "Safari"))
+}
