@@ -51,6 +51,17 @@ final class PanelUITests: XCTestCase {
         [Self.billing, Self.mobile, Self.docs].sorted { row($0).frame.minY < row($1).frame.minY }
     }
 
+    /// The table redraws after the click returns, so an order read at once can still be the old one.
+    private func sessionOrder(settlingOn expected: [String]) -> [String] {
+        let deadline = Date().addingTimeInterval(5)
+        var order = sessionOrder()
+        while order != expected && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            order = sessionOrder()
+        }
+        return order
+    }
+
     private func writeSnapshot(_ edit: (inout [String: Any]) -> Void) throws {
         let demo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../MachineLoad/demo.json")
         var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: demo)) as? [String: Any])
@@ -205,9 +216,9 @@ final class PanelUITests: XCTestCase {
         func press(_ header: String) { table.buttons[header].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click() }
         for (header, first, second) in cases {
             press(header)
-            XCTAssertEqual(sessionOrder(), first, "first press on \(header)")
+            XCTAssertEqual(sessionOrder(settlingOn: first), first, "first press on \(header)")
             press(header)
-            XCTAssertEqual(sessionOrder(), second, "second press on \(header)")
+            XCTAssertEqual(sessionOrder(settlingOn: second), second, "second press on \(header)")
         }
     }
 
