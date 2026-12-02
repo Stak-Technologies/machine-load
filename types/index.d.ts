@@ -47,6 +47,9 @@ export type Snapshot = {
   cpuSystemPct?: number | null
   gpuPct: number | null
   memFreePct: number | null
+  /** Memory the compressor occupies, and the Mac's total; absent before 0.1.21. */
+  compressedGb?: number | null
+  memTotalGb?: number | null
   runnable: number
   sections: Section[]
   history: { at: number; load: number }[]
@@ -66,6 +69,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean }
+    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean; pendingStop: number | null }
   }
 }

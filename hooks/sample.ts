@@ -23,6 +23,7 @@ export type RawInput = {
   gpu: string
   memory: string
   cpuBusy?: string
+  vmStat?: string
   prevCpuSec: Record<string, number>
   prevAt: number | null
   sessions: SessionInfo[]
@@ -87,11 +88,18 @@ export function isUsableSample(ps: string, loadavg: string): boolean {
   return parseLoad(loadavg).loads.length === 3 && parsePs(ps).length > 0
 }
 
-export function parseLoad(stdout: string): { loads: number[]; cores: number } {
-  const [loadLine = '', coreLine = ''] = stdout.trim().split('\n')
+export function parseLoad(stdout: string): { loads: number[]; cores: number; memBytes: number | null } {
+  const [loadLine = '', coreLine = '', memLine = ''] = stdout.trim().split('\n')
   const loads = (loadLine.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
 
-  return { loads, cores: Number(coreLine) || 1 }
+  return { loads, cores: Number(coreLine) || 1, memBytes: Number(memLine) || null }
+}
+
+// `vm_stat`: the compressor's own footprint, the memory macOS spends system CPU squeezing.
+export function parseCompressedGb(vmStat: string): number | null {
+  const pageSize = Number(vmStat.match(/page size of (\d+) bytes/)?.[1])
+  const pages = Number(vmStat.match(/Pages occupied by compressor:\s+(\d+)/)?.[1])
+  return pageSize > 0 && pages >= 0 && Number.isFinite(pages) ? (pages * pageSize) / 1024 ** 3 : null
 }
 
 // `iostat -n 0 -c 2 -w 1`: the first row is since boot, the last is the past second for the whole Mac,
@@ -260,7 +268,7 @@ export function parseContainers(docker: DockerInput, at: number) {
 
 export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snapshot; cpuSec: Record<string, number> } {
   const rows = parsePs(input.ps)
-  const { loads, cores } = parseLoad(input.loadavg)
+  const { loads, cores, memBytes } = parseLoad(input.loadavg)
   const dtSec = input.prevAt === null ? 0 : (input.at - input.prevAt) / 1000
   const cpuSec: Record<string, number> = {}
   for (const row of rows) cpuSec[row.pid] = row.cpuSec
@@ -378,6 +386,8 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
       cpuSystemPct: dtSec > 0 && busy ? busy.system : null,
       gpuPct: gpu ? Number(gpu[1]) : null,
       memFreePct: mem ? Number(mem[1]) : null,
+      compressedGb: parseCompressedGb(input.vmStat ?? ''),
+      memTotalGb: memBytes ? memBytes / 1024 ** 3 : null,
       runnable: rows.filter(r => r.isRunnable).length,
       sections,
       history,
@@ -436,4 +446,32 @@ export function slowdown(load: number, cores: number): { headline: string; examp
   const percent = Math.round((factor - 1) * 100)
 
   return { headline: `${percent.toLocaleString('en-US')}% slower`, example: `(a 5-min job takes ${Math.round(5 * factor)} min)` }
+}
+
+export type Holder = { pid: number; label: string; memMb: number; session: string; isStoppable: boolean }
+export type Diagnosis = { cause: 'memory' | 'other'; headline: string; detail: string; holders: Holder[] }
+
+// Shown only when macOS itself, not the programs, is what keeps the CPU busy.
+export function diagnoseSystem(snap: Snapshot): Diagnosis | null {
+  const system = snap.cpuSystemPct
+  if (system == null || snap.cpuPct === null || system < 35 || system <= snap.cpuPct - system) return null
+  const holders = snap.sections
+    .flatMap(section => section.groups.flatMap(g => g.procs.map(p => ({ pid: p.pid, label: p.label, memMb: p.memMb, session: g.title, isStoppable: section.key !== 'system' }))))
+    .sort((a, b) => b.memMb - a.memMb)
+    .slice(0, 3)
+  const share = snap.compressedGb != null && snap.memTotalGb ? snap.compressedGb / snap.memTotalGb : 0
+  if (share >= 0.2) {
+    return {
+      cause: 'memory',
+      headline: 'macOS is busy squeezing memory',
+      detail: `${snap.compressedGb!.toFixed(0)} GB of ${snap.memTotalGb!.toFixed(0)} GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.`,
+      holders,
+    }
+  }
+  return {
+    cause: 'other',
+    headline: 'macOS itself is busy, and memory is not the cause',
+    detail: 'Likely disk work (Spotlight indexing, backups) or many short programs starting. No single program is charged for it.',
+    holders,
+  }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
+import { arrange, buildSnapshot, describe, diagnoseSystem, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -231,4 +231,14 @@ test('CPU % is the whole Mac from iostat, including macOS itself, not the sum of
 test('meter colors turn amber and red at their thresholds', async () => {
   expect([69, 70, 89, 90].map(v => severity(v, 70, 90))).toEqual(['success', 'warning', 'warning', 'error'])
   expect(severity(null, 70, 90)).toBe('success')
+})
+
+test('system CPU is diagnosed only when macOS, not programs, is the busy part', () => {
+  const snap = (cpuPct: number, system: number, compressedGb: number) =>
+    ({ at: 1, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct, cpuSystemPct: system, gpuPct: null, memFreePct: null, runnable: 1, history: [], compressedGb, memTotalGb: 64, sections: [] }) as any
+  expect(diagnoseSystem(snap(90, 20, 30))).toBeNull()
+  expect(diagnoseSystem(snap(90, 70, 25))?.cause).toBe('memory')
+  expect(diagnoseSystem(snap(90, 70, 2))?.cause).toBe('other')
+  expect(Math.round(parseCompressedGb('page size of 16384 bytes\nPages occupied by compressor:  1640057.')! * 10)).toBe(250)
+  expect(parseLoad('{ 1.0 2.0 3.0 }\n10\n68719476736').memBytes).toBe(68719476736)
 })

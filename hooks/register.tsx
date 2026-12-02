@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { Snapshot } from '../types'
-import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
+import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, diagnoseSystem, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
 import type { DockerInput, SessionInfo, Tone } from './sample'
 import { DEMO_SNAPSHOT } from './demo'
 import { details } from './details'
@@ -18,6 +18,8 @@ const view = atom({ plugin: 'machine-load', key: 'view' } as const, DEFAULT_VIEW
 const isDemo = atom({ plugin: 'machine-load', key: 'isDemo' } as const, false)
 const isDetailsOpen = atom({ plugin: 'machine-load', key: 'isDetailsOpen' } as const, false)
 const refreshSeconds = atom({ plugin: 'machine-load', key: 'refreshSeconds' } as const, DEFAULT_REFRESH_SECONDS)
+// The process the person pressed Stop on once; a second press on the same one ends it.
+const pendingStop = atom({ plugin: 'machine-load', key: 'pendingStop' } as const, null as number | null)
 const isMetersCollapsed = atom({ plugin: 'machine-load', key: 'isMetersCollapsed' } as const, false)
 // $.store outlives the session, so the meter box opens the way the person last left it.
 const METERS_COLLAPSED_KEY = 'isMetersCollapsed'
@@ -60,12 +62,13 @@ async function tick($: Engine) {
       return
     }
 
-    const [ps, loadavg, gpu, memory, cpuBusy, sessionText] = await Promise.all([
+    const [ps, loadavg, gpu, memory, cpuBusy, vmStat, sessionText] = await Promise.all([
       run($, ['ps', '-Ao', 'pid=,ppid=,time=,rss=,state=,comm=']),
-      run($, ['sysctl', '-n', 'vm.loadavg', 'hw.ncpu']),
+      run($, ['sysctl', '-n', 'vm.loadavg', 'hw.ncpu', 'hw.memsize']),
       run($, ['ioreg', '-r', '-d', '1', '-c', 'IOAccelerator']),
       run($, ['memory_pressure', '-Q']),
       run($, ['iostat', '-n', '0', '-c', '2', '-w', '1']),
+      run($, ['vm_stat']),
       run($, ['sh', '-c', 'for f in "$HOME"/.claude/sessions/*.json; do tr -d "\\n" < "$f"; echo; done']),
     ])
 
@@ -100,6 +103,7 @@ async function tick($: Engine) {
       gpu,
       memory,
       cpuBusy,
+      vmStat,
       prevCpuSec: shared?.cpuSec ?? {},
       prevAt: shared?.snapshot.at ?? null,
       sessions: liveSessions(sessions, lstartByPid),
@@ -300,6 +304,7 @@ export const register: Register = on => {
         </Text>
         <Text>{explain(snap.cores)}</Text>
         {meters($, elements, snap, await read($, isMetersCollapsed))}
+        {diagnosis($, elements, snap, await read($, pendingStop))}
         {Svg && snap.history.length > 1 && (
           <Svg
             source={chart(snap)}
@@ -449,6 +454,47 @@ function chip($: Engine, { Box, Text, Button }: ReturnType<Engine['ui']['resolve
         plain
         onPress={() => $.ui.open({ id: PANE, title: 'Machine load' })}
       />
+    </Box>
+  )
+}
+
+// Ends one program, only on a second press, and only if it is still the one that was listed.
+async function stopProcess($: Engine, snap: Snapshot, pid: number, label: string) {
+  const stillListed = snap.sections.some(section => section.key !== 'system' && section.groups.some(g => g.procs.some(p => p.pid === pid && p.label === label)))
+  await update($, pendingStop, () => null)
+  if (!stillListed) return
+  await run($, ['kill', '-TERM', String(pid)])
+  $.ui.toast(`Asked ${label} to stop. The load meter updates on the next sample.`)
+}
+
+function diagnosis($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, pending: number | null) {
+  const found = diagnoseSystem(snap)
+  if (!found) return null
+  const { Box, Text, Button } = elements
+  return (
+    <Box key="diagnosis" flexDirection="column" gap={1} borderStyle="round" paddingX={1}>
+      <Text weight="medium">{found.headline}</Text>
+      <Text size="caption" dimColor>
+        {found.detail}
+      </Text>
+      {found.holders.map(holder => (
+        <Box key={`holder-${holder.pid}`} flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+          <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text>{holder.label}</Text>
+            <Text size="caption" dimColor tabular>
+              {holder.session} · {(holder.memMb / 1024).toFixed(1)} GB
+            </Text>
+          </Box>
+          {holder.isStoppable && (
+            <Button
+              key={`stop-${holder.pid}`}
+              variant="secondary"
+              label={pending === holder.pid ? 'Press again to stop' : 'Stop'}
+              onPress={async () => (pending === holder.pid ? stopProcess($, snap, holder.pid, holder.label) : update($, pendingStop, () => holder.pid))}
+            />
+          )}
+        </Box>
+      ))}
     </Box>
   )
 }

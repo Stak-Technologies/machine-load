@@ -25,7 +25,7 @@ const ran = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isS
 const texts = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
 const charts = async (ui: any) => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => s.props.alt.startsWith('Load over'))
 const bars = async (ui: any): Promise<any[]> => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => /^(Processor|Memory|Graphics) /.test(s.props.alt))
-const meterBox = async (ui: any) => (await ui.findAll({ type: 'Box' } as any)).filter((b: any) => b.props.borderStyle === 'round')
+const meterBox = async (ui: any) => (await ui.findAll({ type: 'Box' } as any)).filter((b: any) => b.props.borderStyle === 'round' && b.key !== 'diagnosis')
 function store(on: any, entries: Record<string, unknown> = {}) {
   on('store.get', (_: unknown, e: { key: string }) => ({ value: entries[e.key] }))
   on('store.set', (_: unknown, e: { key: string; value: unknown }) => {
@@ -242,5 +242,19 @@ test('a new session opens the meter box the way it was last left', async ($, on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   expect((await bars(ui)).length).toBe(0)
   expect((await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) !== undefined).toBe(true)
+  await ui.unmount()
+})
+
+test('system CPU above program CPU explains itself, and Stop needs a second press', async ($, on) => {
+  const base = { at: 1, load1: 18, load5: 10, load15: 8, cores: 10, cpuPct: 90, cpuSystemPct: 70, gpuPct: 5, memFreePct: 50, runnable: 20, history: [], compressedGb: 25, memTotalGb: 64 }
+  const row = { key: 'p9', pid: 9, label: 'Jest test worker', folder: null, cpu: 5, memMb: 4096, ageSec: 60, containers: [] }
+  const snap = { ...base, sections: [{ key: 'sessions', title: 'Claude sessions', cpu: 5, groups: [{ key: 's1', title: 'Billing API', cpu: 5, procs: [row], containers: [] }] }] }
+  on('state.get', { plugin: 'machine-load', key: 'snapshot' }, () => ({ value: { value: { shape: 'snapshot-2', value: snap }, version: 1 } }))
+  const ui = await $.ui.mount({ plugin: 'machine-load', component: 'Pane', requestId: 'machine-load', surface: 'desktop', props: { title: 'Machine load', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 60 }, view: {} } } as any)
+  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
+  expect(await ui.find({ type: 'Text', text: /squeezing memory/ } as any)).toBeDefined()
+  expect((await labels()).includes('Stop')).toBe(true)
+  await ui.press({ key: 'stop-9' } as any)
+  expect((await labels()).includes('Press again to stop')).toBe(true)
   await ui.unmount()
 })
