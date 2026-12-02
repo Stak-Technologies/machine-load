@@ -19,10 +19,11 @@ final class PanelUITests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    /// The meter box's collapsed choice is passed every time, so Michael's own saved choice never leaks into a test.
-    private func launch(demo: Bool = true, window: Bool = true, metersCollapsed: Bool = false) {
+    /// The collapsed choices are passed every time, so Michael's own saved choices never leak into a test.
+    private func launch(demo: Bool = true, window: Bool = true, metersCollapsed: Bool = false, diagnosisCollapsed: Bool = false) {
         app.launchArguments = ["-isDemo", demo ? "YES" : "NO", "-openPanelWindow", window ? "YES" : "NO",
-                               "-isMetersCollapsed", metersCollapsed ? "YES" : "NO"]
+                               "-isMetersCollapsed", metersCollapsed ? "YES" : "NO",
+                               "-isDiagnosisCollapsed", diagnosisCollapsed ? "YES" : "NO"]
         app.launch()
     }
 
@@ -136,6 +137,32 @@ final class PanelUITests: XCTestCase {
         let deadline = Date().addingTimeInterval(5)
         while sleeper.isRunning && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
         XCTAssertFalse(sleeper.isRunning)
+    }
+
+    private func writeSqueezedSnapshot() throws {
+        try writeSnapshot { $0["cpuPct"] = 90; $0["cpuSystemPct"] = 20; $0["compressedGb"] = 25; $0["memTotalGb"] = 64 }
+    }
+
+    func testDiagnosisBoxCollapsesToItsHeadlineAndBack() throws {
+        try writeSqueezedSnapshot()
+        launch(demo: false)
+        XCTAssertEqual(text("diagnosisHeadline"), "Memory is heavily compressed")
+        app.buttons["diagnosisCollapse"].click()
+        let expand = app.buttons["diagnosisExpand"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        XCTAssertEqual(expand.label, "Memory is heavily compressed")
+        XCTAssertFalse(app.staticTexts["diagnosisDetail"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stop.'")).firstMatch.exists)
+        expand.click()
+        XCTAssertTrue(app.buttons["diagnosisCollapse"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["diagnosisDetail"].exists)
+    }
+
+    func testDiagnosisBoxOpensTheWayItWasLastLeft() throws {
+        try writeSqueezedSnapshot()
+        launch(demo: false, diagnosisCollapsed: true)
+        XCTAssertTrue(app.buttons["diagnosisExpand"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["diagnosisDetail"].exists)
     }
 
     /// XCUITest cannot reach menu bar extras (no status items in the app, Control Center or SystemUIServer), so this opens

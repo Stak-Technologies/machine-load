@@ -43,7 +43,8 @@ struct PanelView: View {
                 Group {
                     MeterBox(snap: snap, isCollapsed: $store.isMetersCollapsed)
                     if let diagnosis = diagnoseSystem(snap) {
-                        DiagnosisBox(diagnosis: diagnosis, pendingStop: store.pendingStop, notice: store.stopNotice, isDemo: store.isDemo) {
+                        DiagnosisBox(diagnosis: diagnosis, pendingStop: store.pendingStop, notice: store.stopNotice, isDemo: store.isDemo,
+                                     isCollapsed: $store.isDiagnosisCollapsed) {
                             store.pressStop(pid: $0.pid, label: $0.label)
                         }
                     }

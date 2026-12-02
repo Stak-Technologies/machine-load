@@ -115,3 +115,13 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     Store(defaults: defaults).isMetersCollapsed = false
     #expect(!Store(defaults: defaults).isMetersCollapsed)
 }
+
+@MainActor @Test func diagnosisCollapsedIsRememberedAcrossLaunches() throws {
+    let name = "machine-load-unit-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(!Store(defaults: defaults).isDiagnosisCollapsed)
+    Store(defaults: defaults).isDiagnosisCollapsed = true
+    #expect(Store(defaults: defaults).isDiagnosisCollapsed)
+    #expect(!Store(defaults: defaults).isMetersCollapsed)
+}

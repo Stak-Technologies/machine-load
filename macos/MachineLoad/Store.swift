@@ -32,6 +32,9 @@ final class Store {
     var isMetersCollapsed: Bool {
         didSet { defaults?.set(isMetersCollapsed, forKey: "isMetersCollapsed") }
     }
+    var isDiagnosisCollapsed: Bool {
+        didSet { defaults?.set(isDiagnosisCollapsed, forKey: "isDiagnosisCollapsed") }
+    }
     /// The program whose Stop button was pressed once; a second press on the same one ends it.
     var pendingStop: Int?
     var stopNotice: String?
@@ -46,6 +49,7 @@ final class Store {
     init(defaults: UserDefaults? = Store.testDir == nil ? .standard : nil) {
         self.defaults = defaults
         isMetersCollapsed = (defaults ?? .standard).bool(forKey: "isMetersCollapsed")
+        isDiagnosisCollapsed = (defaults ?? .standard).bool(forKey: "isDiagnosisCollapsed")
         refresh()
         schedule()
     }
