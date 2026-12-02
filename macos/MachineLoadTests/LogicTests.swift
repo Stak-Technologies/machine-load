@@ -133,10 +133,15 @@ private func busyMac(cpu: Double, system: Double, compressedGb: Double) -> Snaps
     )
 }
 
-@Test func systemCpuIsDiagnosedOnlyWhenMacosNotProgramsIsTheBusyPart() {
-    #expect(diagnoseSystem(busyMac(cpu: 90, system: 20, compressedGb: 30)) == nil)
-    #expect(diagnoseSystem(busyMac(cpu: 60, system: 30, compressedGb: 30)) == nil)
-    #expect(diagnoseSystem(busyMac(cpu: 70, system: 35, compressedGb: 30)) == nil)
+@Test func diagnosisShowsForABusyMacosOrHeavilyCompressedMemory() {
+    #expect(diagnoseSystem(busyMac(cpu: 90, system: 20, compressedGb: 2)) == nil)
+    #expect(diagnoseSystem(busyMac(cpu: 60, system: 30, compressedGb: 2)) == nil)
+    #expect(diagnoseSystem(busyMac(cpu: 70, system: 35, compressedGb: 2)) == nil)
+    #expect(diagnoseSystem(busyMac(cpu: 90, system: 20, compressedGb: 12)) == nil)
+    let squeezedOnly = diagnoseSystem(busyMac(cpu: 90, system: 20, compressedGb: 30))
+    #expect(squeezedOnly?.cause == .memory)
+    #expect(squeezedOnly?.headline == "Memory is heavily compressed")
+    #expect(squeezedOnly?.detail.hasPrefix("30 GB of 64 GB is compressed.") == true)
     #expect(diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 25))?.cause == .memory)
     #expect(diagnoseSystem(busyMac(cpu: 90, system: 70, compressedGb: 2))?.cause == .other)
 

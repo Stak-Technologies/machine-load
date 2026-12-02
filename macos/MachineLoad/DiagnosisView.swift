@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The mod's diagnosis box (`diagnosis()` in hooks/register.tsx), shown under the meter box when macOS itself is the busy part.
+/// The mod's diagnosis box (`diagnosis()` in hooks/register.tsx), shown under the meter box when `diagnoseSystem` finds something.
 struct DiagnosisBox: View {
     let diagnosis: Diagnosis
     let pendingStop: Int?

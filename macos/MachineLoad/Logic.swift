@@ -146,10 +146,13 @@ struct Diagnosis: Equatable {
     let holders: [Holder]
 }
 
-/// `diagnoseSystem()` in hooks/sample.ts: shown only when macOS itself, not the programs, keeps the CPU busy.
-/// The app's own process never gets a Stop button.
+/// `diagnoseSystem()` in hooks/sample.ts: shown when macOS itself, not the programs, keeps the CPU busy, or when much of
+/// the memory is compressed. The app's own process never gets a Stop button.
 func diagnoseSystem(_ snap: Snapshot, ownPid: Int = Int(ProcessInfo.processInfo.processIdentifier)) -> Diagnosis? {
-    guard let system = snap.cpuSystemPct, let cpu = snap.cpuPct, system >= 35, system > cpu - system else { return nil }
+    let isSystemBusy = if let system = snap.cpuSystemPct, let cpu = snap.cpuPct { system >= 35 && system > cpu - system } else { false }
+    let squeezed: (compressed: Double, total: Double)? = if let compressed = snap.compressedGb, let total = snap.memTotalGb,
+        total != 0, compressed / total >= 0.2 { (compressed, total) } else { nil }
+    guard isSystemBusy || squeezed != nil else { return nil }
     let all = snap.sections.flatMap { section in
         section.groups.flatMap { group in
             group.procs.map { Holder(pid: $0.pid, label: $0.label, memMb: $0.memMb, session: group.title,
@@ -158,9 +161,9 @@ func diagnoseSystem(_ snap: Snapshot, ownPid: Int = Int(ProcessInfo.processInfo.
     }
     // Swift's sort is not stable, JavaScript's is; the original position breaks ties the same way.
     let holders = all.enumerated().sorted { ($0.element.memMb, $1.offset) > ($1.element.memMb, $0.offset) }.prefix(3).map(\.element)
-    if let compressed = snap.compressedGb, let total = snap.memTotalGb, total != 0, compressed / total >= 0.2 {
+    if let (compressed, total) = squeezed {
         return Diagnosis(
-            cause: .memory, headline: "macOS is busy squeezing memory",
+            cause: .memory, headline: isSystemBusy ? "macOS is busy squeezing memory" : "Memory is heavily compressed",
             detail: "\(toFixed(compressed, 0)) GB of \(toFixed(total, 0)) GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.",
             holders: holders)
     }
