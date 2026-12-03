@@ -2,7 +2,7 @@ import { atom, update } from 'claude-code'
 import type { EngineInterface as Engine } from 'claude-code'
 
 import type { ContainerRow, Group, ProcRow, Snapshot, SortColumn, View } from '../types'
-import { arrange, formatAge, matches } from './sample'
+import { formatAge, matches } from './sample'
 import { DEFAULT_VIEW } from './state'
 
 const viewAtom = atom({ plugin: 'machine-load', key: 'view' } as const, DEFAULT_VIEW)
@@ -28,10 +28,6 @@ const COLUMNS: { column: SortColumn; label: string; width: string }[] = [
   { column: 'mem', label: 'Memory', width: '18%' },
 ]
 
-// Row order survives redraws so the table holds still between samples; it is re-sorted only on a header press.
-const orders = new Map<string, string[]>()
-let seenResorts = -1
-
 const procMetric = (p: ProcRow): Metric => ({ name: p.label, age: p.ageSec ?? -1, cpu: p.cpu, mem: p.memMb })
 const containerMetric = (c: ContainerRow): Metric => ({ name: `${c.label} ${c.branch ?? ''}`, age: c.ageSec ?? -1, cpu: c.cpu, mem: c.memMb })
 const groupMetric = (g: Group): Metric => ({
@@ -48,8 +44,6 @@ const current = (v: View): View => ({ ...DEFAULT_VIEW, ...v })
 export function details($: Engine, elements: Elements, snap: Snapshot, storedView: View) {
   const view = current(storedView)
   const { Box, Text, Button, Input } = elements as Elements & { Input: any }
-  const isResort = view.resorts !== seenResorts
-  seenResorts = view.resorts
   const query = view.query.trim()
   const isSearching = query !== ''
   const sign = view.sort.isDescending ? -1 : 1
@@ -61,11 +55,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
       const column = view.sort.column
       return column === 'name' ? sign * x.name.localeCompare(y.name) : sign * (x[column] - y[column])
     }
-  const ordered = <T,>(parent: string, items: T[], keyOf: (item: T) => string, metric: (item: T) => Metric) => {
-    const result = arrange(orders.get(parent), items, keyOf, by(metric), isResort)
-    orders.set(parent, result.map(keyOf))
-    return result
-  }
+  const ordered = <T,>(items: T[], metric: (item: T) => Metric) => [...items].sort(by(metric))
 
   const setView = (change: (v: View) => View) => update($, viewAtom, v => change(current(v)))
   const toggle = (key: string) =>
@@ -90,7 +80,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
     const groupHit = matches(query, group.title)
     const procs = group.procs.filter(p => !isSearching || groupHit || matches(query, p.label, p.folder) || p.containers.some(containerHit))
     const containers = group.containers.filter(c => !isSearching || groupHit || containerHit(c))
-    for (const proc of ordered(`${group.key}/p`, procs, p => p.key, procMetric)) {
+    for (const proc of ordered(procs, procMetric)) {
       const hasContainers = proc.containers.length > 0
       lines.push({
         key: proc.key,
@@ -104,10 +94,10 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
       })
       if (hasContainers && isExpanded(proc.key)) {
         const shown = proc.containers.filter(c => !isSearching || matches(query, proc.label) || containerHit(c))
-        for (const c of ordered(`${proc.key}/c`, shown, x => x.key, containerMetric)) lines.push(containerLine(c, proc.key, depth + 1, true))
+        for (const c of ordered(shown, containerMetric)) lines.push(containerLine(c, proc.key, depth + 1, true))
       }
     }
-    for (const c of ordered(`${group.key}/c`, containers, x => x.key, containerMetric)) lines.push(containerLine(c, group.key, depth, false))
+    for (const c of ordered(containers, containerMetric)) lines.push(containerLine(c, group.key, depth, false))
   }
 
   for (const section of snap.sections) {
@@ -132,7 +122,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
     })
     if (!sectionOpen) continue
     const isFlat = section.key === 'system'
-    for (const group of ordered(section.key, groups, g => g.key, groupMetric)) {
+    for (const group of ordered(groups, groupMetric)) {
       if (isFlat) {
         addGroup(group, 1)
         continue
@@ -173,31 +163,14 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
             onSubmit={(value: string) => setView(v => ({ ...v, query: value }))}
           />
         </Box>
-        {/* The desktop draws the label; other surfaces draw the glyph pair. The hover card is the tooltip. */}
-        <Box key="toggle-all-wrap" position="relative" flexShrink={0}>
-          <Button
-            key="toggle-all"
-            variant="secondary"
-            label={isAllOpen ? 'Collapse all' : 'Expand all'}
-            onPress={() =>
-              setView(v => ({ ...v, isOpenByDefault: !isAllOpen, flipped: [] }))
-            }
-          >
-            {isAllOpen ? '⇈' : '⇊'}
-          </Button>
-          <Box
-            position="absolute"
-            top={2}
-            right={0}
-            display="none"
-            hover={{ display: 'flex' }}
-            borderStyle="round"
-            backgroundColor="inverseText"
-            paddingX={1}
-          >
-            <Text size="caption">{isAllOpen ? 'Collapse all sections' : 'Expand all sections'}</Text>
-          </Box>
-        </Box>
+        <Button
+          key="toggle-all"
+          variant="secondary"
+          label={isAllOpen ? 'Collapse all' : 'Expand all'}
+          onPress={() => setView(v => ({ ...v, isOpenByDefault: !isAllOpen, flipped: [] }))}
+        >
+          {isAllOpen ? 'Collapse all' : 'Expand all'}
+        </Button>
       </Box>
       <Box flexDirection="column">
         <Box flexDirection="row">
@@ -213,8 +186,9 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
           ))}
         </Box>
         {lines.length === 0 && <Text dimColor>Nothing running matches “{query}”.</Text>}
-        {lines.map(line => (
-          <Box key={`r-${line.key}`} flexDirection="row" alignItems="flex-start">
+        {/* A see-through gray reads as a faint stripe on both the light and dark themes. */}
+        {lines.map((line, i) => (
+          <Box key={`r-${line.key}`} flexDirection="row" alignItems="flex-start" backgroundColor={i % 2 ? 'rgba(128,128,128,0.07)' : undefined}>
             <Box width={COLUMNS[0]!.width} flexDirection="column" paddingLeft={line.depth * 2}>
               {line.toggle ? (
                 <Button

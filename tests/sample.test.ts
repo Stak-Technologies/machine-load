@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, diagnoseSystem, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
+import { buildSnapshot, describe, diagnoseSystem, isSessionReadFailed, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -122,17 +122,6 @@ test('search ignores case, spaces and dashes', async () => {
   expect(matches('', 'anything')).toBe(true)
 })
 
-test('rows hold their place between samples until a resort', async () => {
-  const cpu = (x: { k: string; cpu: number }) => x.k
-  const desc = (a: { cpu: number }, b: { cpu: number }) => b.cpu - a.cpu
-  const first = arrange(undefined, [{ k: 'a', cpu: 1 }, { k: 'b', cpu: 9 }], cpu, desc, false)
-  expect(first.map(cpu)).toEqual(['b', 'a'])
-  const later = arrange(['b', 'a'], [{ k: 'a', cpu: 50 }, { k: 'b', cpu: 2 }, { k: 'c', cpu: 99 }], cpu, desc, false)
-  expect(later.map(cpu)).toEqual(['b', 'a', 'c'])
-  const resorted = arrange(['b', 'a'], [{ k: 'a', cpu: 50 }, { k: 'b', cpu: 2 }, { k: 'c', cpu: 99 }], cpu, desc, true)
-  expect(resorted.map(cpu)).toEqual(['c', 'a', 'b'])
-})
-
 test('a job let go of by its shell is still credited through CLAUDE_PID', async () => {
   const { snapshot } = buildSnapshot({
     at: 20_000,
@@ -233,12 +222,20 @@ test('meter colors turn amber and red at their thresholds', async () => {
   expect(severity(null, 70, 90)).toBe('success')
 })
 
-test('system CPU is diagnosed only when macOS, not programs, is the busy part', () => {
+test('the diagnosis shows when macOS is the busy part or memory is heavily compressed', () => {
   const snap = (cpuPct: number, system: number, compressedGb: number) =>
     ({ at: 1, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct, cpuSystemPct: system, gpuPct: null, memFreePct: null, runnable: 1, history: [], compressedGb, memTotalGb: 64, sections: [] }) as any
-  expect(diagnoseSystem(snap(90, 20, 30))).toBeNull()
+  expect(diagnoseSystem(snap(90, 20, 2))).toBeNull()
+  expect(diagnoseSystem(snap(90, 20, 30))?.headline).toBe('Memory is heavily compressed')
   expect(diagnoseSystem(snap(90, 70, 25))?.cause).toBe('memory')
   expect(diagnoseSystem(snap(90, 70, 2))?.cause).toBe('other')
   expect(Math.round(parseCompressedGb('page size of 16384 bytes\nPages occupied by compressor:  1640057.')! * 10)).toBe(250)
   expect(parseLoad('{ 1.0 2.0 3.0 }\n10\n68719476736').memBytes).toBe(68719476736)
+})
+
+test('a timed-out session read is not published as a Mac with no sessions', () => {
+  const session = { pid: 5, name: 'a', cwd: '/x', procStart: 'Mon' }
+  expect(isSessionReadFailed([], {})).toBe(true)
+  expect(isSessionReadFailed([session], {})).toBe(true)
+  expect(isSessionReadFailed([session], { 5: 'Mon' })).toBe(false)
 })

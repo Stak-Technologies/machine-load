@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import type { Snapshot } from '../types'
-import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, diagnoseSystem, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
+import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, diagnoseSystem, explain, slowdown, isUsableSample, isSessionReadFailed, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
 import type { DockerInput, SessionInfo, Tone } from './sample'
 import { DEMO_SNAPSHOT } from './demo'
 import { details } from './details'
@@ -23,6 +23,8 @@ const pendingStop = atom({ plugin: 'machine-load', key: 'pendingStop' } as const
 const isMetersCollapsed = atom({ plugin: 'machine-load', key: 'isMetersCollapsed' } as const, false)
 // $.store outlives the session, so the meter box opens the way the person last left it.
 const METERS_COLLAPSED_KEY = 'isMetersCollapsed'
+const isDiagnosisCollapsed = atom({ plugin: 'machine-load', key: 'isDiagnosisCollapsed' } as const, false)
+const DIAGNOSIS_COLLAPSED_KEY = 'isDiagnosisCollapsed'
 
 type Shared = { snapshot: Snapshot; cpuSec: Record<string, number> }
 
@@ -94,6 +96,11 @@ async function tick($: Engine) {
         const m = line.trim().match(/^(\d+)\s+(.+)$/)
         if (m) lstartByPid[Number(m[1])] = m[2]!
       }
+    }
+
+    if (isSessionReadFailed(sessions, lstartByPid)) {
+      if (shared) await update($, snapshot, () => shared!.snapshot)
+      return
     }
 
     const base = {
@@ -184,6 +191,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const wasCollapsed = (await $.store.get(METERS_COLLAPSED_KEY)) === true
     if (wasCollapsed !== (await read($, isMetersCollapsed))) await update($, isMetersCollapsed, () => wasCollapsed)
+    const wasDiagnosisCollapsed = (await $.store.get(DIAGNOSIS_COLLAPSED_KEY)) === true
+    if (wasDiagnosisCollapsed !== (await read($, isDiagnosisCollapsed))) await update($, isDiagnosisCollapsed, () => wasDiagnosisCollapsed)
     await $.command.register({ name: 'load', description: 'Show this Mac’s load and what is using it (`/load demo` toggles made-up data for screenshots)' })
     void $.ui.open({ id: PANE, title: 'Machine load' })
     void tick($)
@@ -304,7 +313,7 @@ export const register: Register = on => {
         </Text>
         <Text>{explain(snap.cores)}</Text>
         {meters($, elements, snap, await read($, isMetersCollapsed))}
-        {diagnosis($, elements, snap, await read($, pendingStop))}
+        {diagnosis($, elements, snap, await read($, pendingStop), await read($, isDiagnosisCollapsed))}
         {Svg && snap.history.length > 1 && (
           <Svg
             source={chart(snap)}
@@ -467,10 +476,21 @@ async function stopProcess($: Engine, snap: Snapshot, pid: number, label: string
   $.ui.toast(`Asked ${label} to stop. The load meter updates on the next sample.`)
 }
 
-function diagnosis($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, pending: number | null) {
+function diagnosis($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, pending: number | null, isCollapsed: boolean) {
   const found = diagnoseSystem(snap)
   if (!found) return null
   const { Box, Text, Button } = elements
+  const toggle = async () => {
+    await update($, isDiagnosisCollapsed, () => !isCollapsed)
+    await $.store.set(DIAGNOSIS_COLLAPSED_KEY, !isCollapsed)
+  }
+  if (isCollapsed) {
+    return (
+      <Box key="diagnosis" borderStyle="round" paddingX={1}>
+        <Button key="diagnosis-toggle" plain label={`▸ ${found.headline}`} onPress={toggle} />
+      </Box>
+    )
+  }
   return (
     <Box key="diagnosis" flexDirection="column" gap={1} borderStyle="round" paddingX={1}>
       <Text weight="medium">{found.headline}</Text>
@@ -495,6 +515,9 @@ function diagnosis($: Engine, elements: ReturnType<Engine['ui']['resolve']>, sna
           )}
         </Box>
       ))}
+      <Box flexDirection="row" justifyContent="flex-end">
+        <Button key="diagnosis-toggle" label="Collapse" plain dimColor onPress={toggle} />
+      </Box>
     </Box>
   )
 }

@@ -246,6 +246,7 @@ test('a new session opens the meter box the way it was last left', async ($, on)
 })
 
 test('system CPU above program CPU explains itself, and Stop needs a second press', async ($, on) => {
+  const saved = store(on)
   const base = { at: 1, load1: 18, load5: 10, load15: 8, cores: 10, cpuPct: 90, cpuSystemPct: 70, gpuPct: 5, memFreePct: 50, runnable: 20, history: [], compressedGb: 25, memTotalGb: 64 }
   const row = { key: 'p9', pid: 9, label: 'Jest test worker', folder: null, cpu: 5, memMb: 4096, ageSec: 60, containers: [] }
   const snap = { ...base, sections: [{ key: 'sessions', title: 'Claude sessions', cpu: 5, groups: [{ key: 's1', title: 'Billing API', cpu: 5, procs: [row], containers: [] }] }] }
@@ -256,5 +257,10 @@ test('system CPU above program CPU explains itself, and Stop needs a second pres
   expect((await labels()).includes('Stop')).toBe(true)
   await ui.press({ key: 'stop-9' } as any)
   expect((await labels()).includes('Press again to stop')).toBe(true)
+  await ui.press({ key: 'diagnosis-toggle' } as any)
+  expect((await labels()).includes('▸ macOS is busy squeezing memory')).toBe(true)
+  expect((await labels()).some((l: string) => l.includes('stop') || l === 'Stop')).toBe(false)
+  await ui.press({ key: 'diagnosis-toggle' } as any)
+  expect((await labels()).includes('Collapse')).toBe(true)
   await ui.unmount()
 })
