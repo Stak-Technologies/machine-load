@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { buildSnapshot, describe, diagnoseSystem, isSessionReadFailed, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
+import { idleSessions, buildSnapshot, describe, diagnoseSystem, isSessionReadFailed, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -238,4 +238,13 @@ test('a timed-out session read is not published as a Mac with no sessions', () =
   expect(isSessionReadFailed([], {})).toBe(true)
   expect(isSessionReadFailed([session], {})).toBe(true)
   expect(isSessionReadFailed([session], { 5: 'Mon' })).toBe(false)
+})
+
+test('only sessions idle for 30 minutes or more are listed, longest first, with their memory', async () => {
+  const now = 10_000_000_000
+  const rows = [{ pid: 1, ppid: 0, cpuSec: 0, rssKb: 409600, isRunnable: false, comm: 'claude' }]
+  const mk = (pid: number, status: string, agoMin: number) => ({ pid, name: `s${pid}`, cwd: '/a/b', procStart: 'x', status, statusAt: now - agoMin * 60_000 })
+  const found = idleSessions([mk(1, 'idle', 120), mk(2, 'idle', 29), mk(3, 'busy', 600), mk(4, 'idle', 300), { pid: 5, name: 'old', cwd: '/c', procStart: 'x' }], rows, now)
+  expect(found.map(s => s.pid)).toEqual([4, 1])
+  expect(found[1]!.memMb).toBe(400)
 })

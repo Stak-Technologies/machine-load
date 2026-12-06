@@ -1,4 +1,4 @@
-import type { ContainerRow, Group, ProcRow, Section, Snapshot } from '../types'
+import type { ContainerRow, Group, IdleSession, ProcRow, Section, Snapshot } from '../types'
 
 export type PsRow = {
   pid: number
@@ -14,6 +14,9 @@ export type SessionInfo = {
   name: string
   cwd: string
   procStart: string
+  /** 'idle' or 'busy', and when that last changed (ms); absent in old registry files. */
+  status?: string
+  statusAt?: number
 }
 
 export type RawInput = {
@@ -44,6 +47,18 @@ export type DockerInput = {
 
 const HISTORY_MS = 30 * 60 * 1000
 const MAX_HOPS = 64
+
+export const IDLE_AFTER_SEC = 30 * 60
+
+export function idleSessions(sessions: SessionInfo[], rows: PsRow[], nowMs: number): IdleSession[] {
+  const rss = new Map(rows.map(r => [r.pid, r.rssKb]))
+  return sessions
+    .flatMap(s => {
+      const idleSec = s.status === 'idle' && s.statusAt ? Math.round((nowMs - s.statusAt) / 1000) : 0
+      return idleSec >= IDLE_AFTER_SEC ? [{ pid: s.pid, name: s.name || basename(s.cwd), folder: basename(s.cwd), idleSec, memMb: Math.round((rss.get(s.pid) ?? 0) / 1024) }] : []
+    })
+    .sort((a, b) => b.idleSec - a.idleSec)
+}
 
 export function parseCpuTime(text: string): number {
   const [first = '', second] = text.split('-')
@@ -392,6 +407,7 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
       compressedGb: parseCompressedGb(input.vmStat ?? ''),
       memTotalGb: memBytes ? memBytes / 1024 ** 3 : null,
       runnable: rows.filter(r => r.isRunnable).length,
+      idleSessions: idleSessions(input.sessions, rows, input.at),
       sections,
       history,
     },

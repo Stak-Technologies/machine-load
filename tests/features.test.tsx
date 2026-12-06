@@ -25,7 +25,7 @@ const ran = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isS
 const texts = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
 const charts = async (ui: any) => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => s.props.alt.startsWith('Load over'))
 const bars = async (ui: any): Promise<any[]> => (await ui.findAll({ type: 'Svg' } as any)).filter((s: any) => /^(Processor|Memory|Graphics) /.test(s.props.alt))
-const meterBox = async (ui: any) => (await ui.findAll({ type: 'Box' } as any)).filter((b: any) => b.props.borderStyle === 'round' && b.key !== 'diagnosis')
+const meterBox = async (ui: any) => (await ui.findAll({ type: 'Box' } as any)).filter((b: any) => b.props.borderStyle === 'round' && b.key !== 'diagnosis' && b.key !== 'idle-sessions')
 function store(on: any, entries: Record<string, unknown> = {}) {
   on('store.get', (_: unknown, e: { key: string }) => ({ value: entries[e.key] }))
   on('store.set', (_: unknown, e: { key: string; value: unknown }) => {
@@ -34,7 +34,7 @@ function store(on: any, entries: Record<string, unknown> = {}) {
   })
   return entries
 }
-const buttons = async (ui: any) => (await ui.findAll({ type: 'Button' })).map((b: any) => b.props.label)
+const buttons = async (ui: any) => (await ui.findAll({ type: 'Button' })).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
 
 test('the header shows the load, its verdict, the slowdown and the 5 and 15 minute averages', async ($, on) => {
   seed(on)
@@ -218,7 +218,7 @@ test('the meter box collapses to one line of colored figures and back, and remem
   expect((await bars(ui)).length).toBe(0)
   const summary = (await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) as any
   // The desktop draws a Button's label; with no label of our own it is the figures themselves.
-  expect(summary.props.label).toBe('Processor 97%   Memory 40%   Graphics 10%')
+  expect(summary.props.label).toBe('▸ Processor 97%   Memory 40%   Graphics 10%\u00a0\u00a0\u00a0\u00a0')
   const figures = (await ui.findAll({ type: 'Text' })).filter((t: any) => /^\d+%$/.test(t.text)).map((t: any) => [t.text, t.props.color])
   expect(figures).toEqual([['97%', 'error'], ['40%', undefined], ['10%', undefined]])
   expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
@@ -252,8 +252,8 @@ test('system CPU above program CPU explains itself, and Stop needs a second pres
   const snap = { ...base, sections: [{ key: 'sessions', title: 'Claude sessions', cpu: 5, groups: [{ key: 's1', title: 'Billing API', cpu: 5, procs: [row], containers: [] }] }] }
   on('state.get', { plugin: 'machine-load', key: 'snapshot' }, () => ({ value: { value: { shape: 'snapshot-2', value: snap }, version: 1 } }))
   const ui = await $.ui.mount({ plugin: 'machine-load', component: 'Pane', requestId: 'machine-load', surface: 'desktop', props: { title: 'Machine load', isFocused: false, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 60 }, view: {} } } as any)
-  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
-  expect(await ui.find({ type: 'Text', text: /squeezing memory/ } as any)).toBeDefined()
+  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
+  expect((await labels()).includes('▾ macOS is busy squeezing memory')).toBe(true)
   expect((await labels()).includes('Stop')).toBe(true)
   await ui.press({ key: 'stop-9' } as any)
   expect((await labels()).includes('Press again to stop')).toBe(true)
@@ -261,6 +261,25 @@ test('system CPU above program CPU explains itself, and Stop needs a second pres
   expect((await labels()).includes('▸ macOS is busy squeezing memory')).toBe(true)
   expect((await labels()).some((l: string) => l.includes('stop') || l === 'Stop')).toBe(false)
   await ui.press({ key: 'diagnosis-toggle' } as any)
-  expect((await labels()).includes('Collapse')).toBe(true)
+  expect((await labels()).includes('▾ macOS is busy squeezing memory')).toBe(true)
+  expect((await labels()).includes('Collapse')).toBe(false)
+
+  await ui.press({ key: 'meters-toggle' } as any)
+  expect(await ui.find({ type: 'Text', text: '⚠' } as any)).toBeDefined()
+  await ui.unmount()
+})
+
+test('idle sessions are listed with how long they have been idle, and Stop needs a second press', async ($, on) => {
+  store(on)
+  const snap = { ...SNAP, idleSessions: [{ pid: 77, name: 'Old plan', folder: 'pepper', idleSec: 13 * 3600, memMb: 400 }] }
+  seed(on, snap)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
+  expect((await labels()).includes('▾ 1 idle Claude sessions hold 0.4 GB')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /pepper · idle 13 h 0 min · 400 MB/ } as any)).toBeDefined()
+  await ui.press({ key: 'stop-session-77' } as any)
+  expect((await labels()).includes('Press again to stop')).toBe(true)
+  await ui.press({ key: 'idle-toggle' } as any)
+  expect((await labels()).includes('▸ 1 idle Claude sessions hold 0.4 GB')).toBe(true)
   await ui.unmount()
 })

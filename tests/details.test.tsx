@@ -27,7 +27,7 @@ function seed(on: any) {
 test('the table sorts by CPU, collapses sections and finds work by search', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
-  const texts = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
+  const texts = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
   await ui.press({ key: 'details' } as any)
 
   expect((await texts()).includes('CPU ↓')).toBe(true)
@@ -52,7 +52,7 @@ test('the table sorts by CPU, collapses sections and finds work by search', asyn
 test('first open is fully expanded, so one press collapses all and one more expands all', async ($, on) => {
   seed(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
-  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
+  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
   await ui.press({ key: 'details' } as any)
 
   const open = await labels()
@@ -90,7 +90,7 @@ test('/load demo shows only made-up sessions and toggles back', async ($, on) =>
   expect(String((first as any)?.text).startsWith('Demo data on')).toBe(true)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   await ui.press({ key: 'details' } as any)
-  const labels = (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
+  const labels = (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
   expect(labels.includes('▾ Billing API: invoice export')).toBe(true)
   expect(labels.includes('▾ Billing API')).toBe(false)
   await ui.unmount()
@@ -116,7 +116,7 @@ test('rows stay sorted when values change, rows are new, or a group is opened la
   const snap = JSON.parse(JSON.stringify(SNAP))
   on('state.get', { plugin: 'machine-load', key: 'snapshot' }, () => ({ value: { value: { shape: 'snapshot-2', value: snap }, version: 1 } }))
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
-  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => b.props.label)
+  const labels = async () => (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label).replace(/\u00a0+$/, ''))
   await ui.press({ key: 'details' } as any)
   const first = await labels()
   expect(first.indexOf('▾ Billing API') < first.indexOf('▾ Mobile release')).toBe(true)
