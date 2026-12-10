@@ -36,6 +36,8 @@ struct TableView: View {
                 }
                 .width(76)
             }
+            .tableStyle(.inset)
+            .alternatingRowBackgrounds(.enabled)
             .accessibilityIdentifier("table")
             .overlay {
                 if lines.isEmpty && !store.view.query.trimmingCharacters(in: .whitespaces).isEmpty {
