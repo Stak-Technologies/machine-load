@@ -45,6 +45,15 @@ struct HistoryPoint: Codable, Hashable {
     let load: Double
 }
 
+/// A Claude session that has sat idle for a while (`IdleSession` in types/index.d.ts).
+struct IdleSession: Codable, Hashable {
+    let pid: Int
+    let name: String
+    let folder: String
+    let idleSec: Double
+    let memMb: Double
+}
+
 struct Snapshot: Codable, Hashable {
     let at: Double
     let load1: Double
@@ -62,6 +71,8 @@ struct Snapshot: Codable, Hashable {
     let runnable: Int
     let sections: [LoadSection]
     let history: [HistoryPoint]
+    /// Absent in snapshots written before mod 0.1.28; the app then reads the session registry itself.
+    var idleSessions: [IdleSession]? = nil
 }
 
 /// The mod's shared file is `{ snapshot, cpuSec }`; `cpuSec` is only for the sampler, so it is not decoded.

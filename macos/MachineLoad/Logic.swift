@@ -77,17 +77,6 @@ func jsSorted<T>(_ items: [T], _ compare: (T, T) -> Double) -> [T] {
     }.map(\.element)
 }
 
-/// Rows keep the place they had so the list stays still between samples; a resort (header click) re-sorts all.
-func arrange<T>(_ previous: [String]?, _ items: [T], keyOf: (T) -> String, compare: (T, T) -> Double, isResort: Bool) -> [T] {
-    let sorted = jsSorted(items, compare)
-    guard !isResort, let previous else { return sorted }
-    var place: [String: Int] = [:]
-    for (i, key) in previous.enumerated() { place[key] = i }
-    let kept = jsSorted(items.filter { place[keyOf($0)] != nil }) { Double(place[keyOf($0)]! - place[keyOf($1)]!) }
-    let added = sorted.filter { place[keyOf($0)] == nil }
-    return kept + added
-}
-
 /// `severity()` in hooks/sample.ts: no value reads as calm.
 func severity(_ value: Double?, warnAt: Double, badAt: Double) -> Tone {
     guard let value else { return .calm }
@@ -176,4 +165,47 @@ func diagnoseSystem(_ snap: Snapshot, ownPid: Int = Int(ProcessInfo.processInfo.
 /// `stopProcess` in hooks/register.tsx: a program can be stopped only while it is still the one listed outside the system section.
 func isStillStoppable(_ snap: Snapshot, pid: Int, label: String) -> Bool {
     snap.sections.contains { $0.key != "system" && $0.groups.contains { $0.procs.contains { $0.pid == pid && $0.label == label } } }
+}
+
+// MARK: - Idle sessions (mod 0.1.28)
+
+/// `IDLE_AFTER_SEC` in hooks/sample.ts.
+let idleAfterSec: Double = 30 * 60
+
+/// The fields of one `~/.claude/sessions/<pid>.json` that the idle list needs (`SessionInfo` in hooks/sample.ts).
+struct RegisteredSession: Equatable {
+    let pid: Int
+    let name: String
+    let cwd: String
+    let status: String?
+    let statusAtMs: Double?
+}
+
+/// `idleSessions()` in hooks/sample.ts: idle for 30 minutes or more, longest first. `rssKbByPid` is each program's memory.
+func idleSessions(_ sessions: [RegisteredSession], rssKbByPid: [Int: Int], nowMs: Double) -> [IdleSession] {
+    let idle: [IdleSession] = sessions.compactMap { s in
+        guard s.status == "idle", let at = s.statusAtMs, at != 0 else { return nil }
+        let idleSec = ((nowMs - at) / 1000).rounded(.toNearestOrAwayFromZero)
+        guard idleSec >= idleAfterSec else { return nil }
+        let folder = (s.cwd as NSString).lastPathComponent
+        return IdleSession(pid: s.pid, name: s.name.isEmpty ? folder : s.name, folder: folder, idleSec: idleSec,
+                           memMb: (Double(rssKbByPid[s.pid] ?? 0) / 1024).rounded(.toNearestOrAwayFromZero))
+    }
+    return jsSorted(idle) { $1.idleSec - $0.idleSec }
+}
+
+/// `formatIdle` in hooks/register.tsx: minutes under an hour, "h min" under a day, otherwise "d h".
+func formatIdle(_ sec: Double) -> String {
+    if sec >= 86400 { return "\(Int(sec / 86400)) d \(Int(sec.truncatingRemainder(dividingBy: 86400) / 3600)) h" }
+    if sec >= 3600 { return "\(Int(sec / 3600)) h \(Int(sec.truncatingRemainder(dividingBy: 3600) / 60)) min" }
+    return "\(Int(sec / 60)) min"
+}
+
+func idleHeadline(_ idle: [IdleSession]) -> String {
+    "\(idle.count) idle Claude sessions hold \(toFixed(idle.reduce(0) { $0 + $1.memMb } / 1024, 1)) GB"
+}
+
+/// The second press re-checks that the same session is still on the idle list.
+func isStillIdle(_ idle: [IdleSession], pid: Int, name: String) -> Bool {
+    idle.contains { $0.pid == pid && $0.name == name }
 }

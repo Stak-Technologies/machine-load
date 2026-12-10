@@ -71,19 +71,20 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     #expect(Set(ids).count == ids.count)
 }
 
-@Test func rowsHoldStillUntilAHeaderPress() {
+@Test func rowsStayCpuSortedWhenValuesChangeAndRowsAreNew() {
     let builder = LineBuilder()
-    var view = ViewState()
-    _ = builder.build(snap, view)
-    let swapped = Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, cpuSystemPct: nil, gpuPct: nil, memFreePct: nil, compressedGb: nil, memTotalGb: nil, runnable: 1,
-                           sections: [LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
-                               LoadGroup(key: "s1", title: "Billing API", cpu: 5, procs: [], containers: []),
-                               LoadGroup(key: "s2", title: "Mobile release", cpu: 80, procs: [], containers: []),
-                           ])], history: [])
-    #expect(names(builder.build(swapped, view)).prefix(3) == ["Claude sessions (2)", "Billing API", "Mobile release"])
-    view.pressHeader(.cpu)
-    view.pressHeader(.cpu)
-    #expect(names(builder.build(swapped, view)).prefix(3) == ["Claude sessions (2)", "Mobile release", "Billing API"])
+    let view = ViewState()
+    func sessions(_ a: Double, _ b: Double, _ extra: [LoadGroup] = []) -> Snapshot {
+        Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, cpuSystemPct: nil, gpuPct: nil, memFreePct: nil, compressedGb: nil, memTotalGb: nil, runnable: 1,
+                 sections: [LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
+                     LoadGroup(key: "s1", title: "Billing API", cpu: a, procs: [], containers: []),
+                     LoadGroup(key: "s2", title: "Mobile release", cpu: b, procs: [], containers: []),
+                 ] + extra)], history: [])
+    }
+    #expect(names(builder.build(sessions(5, 80), view)).prefix(3) == ["Claude sessions (2)", "Mobile release", "Billing API"])
+    #expect(names(builder.build(sessions(90, 80), view)).prefix(3) == ["Claude sessions (2)", "Billing API", "Mobile release"])
+    let added = LoadGroup(key: "s3", title: "New one", cpu: 95, procs: [], containers: [])
+    #expect(names(builder.build(sessions(90, 80, [added]), view)).prefix(4) == ["Claude sessions (3)", "New one", "Billing API", "Mobile release"])
 }
 
 @Test func headerPressDirections() {

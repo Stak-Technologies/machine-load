@@ -48,12 +48,9 @@ import Testing
     #expect(matches("billing mobile", "billing-api", nil, "mobile"))
 }
 
-@Test func arrangeKeepsPlace() {
-    let byValue: (Int, Int) -> Double = { Double($1 - $0) }
-    let key: (Int) -> String = { "\($0)" }
-    #expect(arrange(nil, [1, 3, 2], keyOf: key, compare: byValue, isResort: false) == [3, 2, 1])
-    #expect(arrange(["1", "3"], [3, 1, 2], keyOf: key, compare: byValue, isResort: false) == [1, 3, 2])
-    #expect(arrange(["1", "3"], [3, 1, 2], keyOf: key, compare: byValue, isResort: true) == [3, 2, 1])
+@Test func jsSortedKeepsTiesInOriginalOrder() {
+    let byValue: (Int, Int) -> Double = { Double($1 / 10 - $0 / 10) }
+    #expect(jsSorted([11, 31, 12, 32, 21], byValue) == [31, 32, 21, 11, 12])
 }
 
 @Test func decodesDemoAndRejectsOldShape() throws {
@@ -176,4 +173,56 @@ private func busyMac(cpu: Double, system: Double, compressedGb: Double) -> Snaps
     #expect(!isStillStoppable(snap, pid: 11, label: "Something else"))
     #expect(!isStillStoppable(snap, pid: 99, label: "Jest test worker"))
     #expect(!isStillStoppable(snap, pid: 21, label: "Safari"))
+}
+
+@Test func onlySessionsIdleForThirtyMinutesAreListedLongestFirstWithTheirMemory() {
+    let now = 10_000_000_000.0
+    func session(_ pid: Int, _ status: String?, _ minutesAgo: Double?, name: String = "") -> RegisteredSession {
+        RegisteredSession(pid: pid, name: name.isEmpty ? "s\(pid)" : name, cwd: "/a/b", status: status, statusAtMs: minutesAgo.map { now - $0 * 60_000 })
+    }
+    let found = idleSessions([session(1, "idle", 120), session(2, "idle", 29), session(3, "busy", 600), session(4, "idle", 300), session(5, nil, nil)],
+                             rssKbByPid: [1: 409_600], nowMs: now)
+    #expect(found.map(\.pid) == [4, 1])
+    #expect(found[1].memMb == 400 && found[1].folder == "b" && found[1].idleSec == 7200)
+    #expect(idleSessions([session(6, "idle", 30)], rssKbByPid: [:], nowMs: now).map(\.pid) == [6])
+    let unnamed = RegisteredSession(pid: 7, name: "", cwd: "/a/pepper", status: "idle", statusAtMs: now - 3_600_000)
+    #expect(idleSessions([unnamed], rssKbByPid: [:], nowMs: now)[0].name == "pepper")
+}
+
+@Test func idleTimeReadsAsMinutesThenHoursThenDays() {
+    #expect(formatIdle(30 * 60) == "30 min")
+    #expect(formatIdle(3600) == "1 h 0 min")
+    #expect(formatIdle(13 * 3600) == "13 h 0 min")
+    #expect(formatIdle(86400 + 5 * 3600 + 59 * 60) == "1 d 5 h")
+}
+
+@Test func idleHeadlineSumsMemoryAndStopRechecksTheSameSession() {
+    let idle = [IdleSession(pid: 77, name: "Old plan", folder: "pepper", idleSec: 13 * 3600, memMb: 400)]
+    #expect(idleHeadline(idle) == "1 idle Claude sessions hold 0.4 GB")
+    #expect(isStillIdle(idle, pid: 77, name: "Old plan"))
+    #expect(!isStillIdle(idle, pid: 77, name: "Renamed"))
+    #expect(!isStillIdle(idle, pid: 78, name: "Old plan"))
+}
+
+@Test func sessionRegistryListsOnlyRunningIdleSessions() throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "machine-load-registry-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let now = Date().timeIntervalSince1970 * 1000
+    func register(_ pid: Int, _ status: String, minutesAgo: Double) throws {
+        let entry: [String: Any] = ["pid": pid, "name": "s\(pid)", "cwd": "/w/pepper", "status": status, "statusUpdatedAt": now - minutesAgo * 60_000]
+        try JSONSerialization.data(withJSONObject: entry).write(to: dir.appending(path: "\(pid).json"))
+    }
+    let own = Int(ProcessInfo.processInfo.processIdentifier)
+    try register(own, "idle", minutesAgo: 90)
+    try register(4_000_002, "idle", minutesAgo: 90)
+    try register(1, "busy", minutesAgo: 90)
+    let found = Registry.idle(nowMs: now, directory: dir)
+    #expect(found.map(\.pid) == [own])
+    #expect(found[0].memMb > 0)
+}
+
+@Test func oldSnapshotsHaveNoIdleSessionsField() throws {
+    let data = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../MachineLoad/demo.json"))
+    #expect(SharedFile.decode(data)?.idleSessions == nil)
 }

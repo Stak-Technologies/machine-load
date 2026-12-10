@@ -41,11 +41,14 @@ struct PanelView: View {
 
             if let snap = store.snapshot {
                 Group {
-                    MeterBox(snap: snap, isCollapsed: $store.isMetersCollapsed)
-                    if let diagnosis = diagnoseSystem(snap) {
-                        DiagnosisBox(diagnosis: diagnosis, pendingStop: store.pendingStop, notice: store.stopNotice, isDemo: store.isDemo,
-                                     isCollapsed: $store.isDiagnosisCollapsed) {
-                            store.pressStop(pid: $0.pid, label: $0.label)
+                    MeterBox(snap: snap, diagnosis: diagnoseSystem(snap), pendingStop: store.pendingStop, notice: store.stopNotice, isDemo: store.isDemo,
+                             isCollapsed: $store.isMetersCollapsed, isDiagnosisCollapsed: $store.isDiagnosisCollapsed) {
+                        store.pressStop(pid: $0.pid, label: $0.label)
+                    }
+                    if !store.idleSessions.isEmpty {
+                        IdleBox(idle: store.idleSessions, pendingStop: store.pendingStop, notice: store.idleNotice, isDemo: store.isDemo,
+                                isCollapsed: $store.isIdleCollapsed) {
+                            store.pressStopIdle(pid: $0.pid, name: $0.name)
                         }
                     }
                     if snap.history.count > 1 { ChartView(snap: snap) }
