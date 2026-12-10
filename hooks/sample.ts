@@ -1,4 +1,4 @@
-import type { ContainerRow, Group, ProcRow, Section, Snapshot } from '../types'
+import type { ContainerRow, Group, IdleSession, ProcRow, Section, Snapshot } from '../types'
 
 export type PsRow = {
   pid: number
@@ -14,6 +14,9 @@ export type SessionInfo = {
   name: string
   cwd: string
   procStart: string
+  /** 'idle' or 'busy', and when that last changed (ms); absent in old registry files. */
+  status?: string
+  statusAt?: number
 }
 
 export type RawInput = {
@@ -44,6 +47,18 @@ export type DockerInput = {
 
 const HISTORY_MS = 30 * 60 * 1000
 const MAX_HOPS = 64
+
+export const IDLE_AFTER_SEC = 30 * 60
+
+export function idleSessions(sessions: SessionInfo[], rows: PsRow[], nowMs: number): IdleSession[] {
+  const rss = new Map(rows.map(r => [r.pid, r.rssKb]))
+  return sessions
+    .flatMap(s => {
+      const idleSec = s.status === 'idle' && s.statusAt ? Math.round((nowMs - s.statusAt) / 1000) : 0
+      return idleSec >= IDLE_AFTER_SEC ? [{ pid: s.pid, name: s.name || basename(s.cwd), folder: basename(s.cwd), idleSec, memMb: Math.round((rss.get(s.pid) ?? 0) / 1024) }] : []
+    })
+    .sort((a, b) => b.idleSec - a.idleSec)
+}
 
 export function parseCpuTime(text: string): number {
   const [first = '', second] = text.split('-')
@@ -173,6 +188,9 @@ const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 export function liveSessions(sessions: SessionInfo[], lstartByPid: Record<number, string>) {
   return sessions.filter(s => squash(lstartByPid[s.pid] ?? '') === squash(s.procStart) && s.procStart !== '')
 }
+
+// This mod runs inside a live session, so reading none means the read timed out, and publishing it would drop every session from the table.
+export const isSessionReadFailed = (sessions: SessionInfo[], lstartByPid: Record<number, string>) => sessions.length === 0 || Object.keys(lstartByPid).length === 0
 
 export function owningSession(pid: number, parentOf: Map<number, number>, sessionPids: Set<number>) {
   const seen = new Set<number>()
@@ -389,6 +407,7 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
       compressedGb: parseCompressedGb(input.vmStat ?? ''),
       memTotalGb: memBytes ? memBytes / 1024 ** 3 : null,
       runnable: rows.filter(r => r.isRunnable).length,
+      idleSessions: idleSessions(input.sessions, rows, input.at),
       sections,
       history,
     },
@@ -417,17 +436,6 @@ export function matches(query: string, ...texts: (string | null)[]): boolean {
   return words.length === 0 || words.every(word => hay.includes(word)) || hay.includes(words.join(''))
 }
 
-// Rows keep the place they had so the list stays still between samples; a resort (header click) re-sorts all.
-export function arrange<T>(previous: string[] | undefined, items: T[], keyOf: (item: T) => string, compare: (a: T, b: T) => number, isResort: boolean): T[] {
-  const sorted = [...items].sort(compare)
-  if (isResort || !previous) return sorted
-  const place = new Map(previous.map((key, i) => [key, i]))
-  const kept = items.filter(item => place.has(keyOf(item))).sort((a, b) => place.get(keyOf(a))! - place.get(keyOf(b))!)
-  const added = sorted.filter(item => !place.has(keyOf(item)))
-
-  return [...kept, ...added]
-}
-
 export function verdict(load: number, cores: number): { word: string; tone: Tone } {
   const ratio = load / cores
   if (ratio < 0.7) return { word: 'Calm', tone: 'success' }
@@ -451,19 +459,20 @@ export function slowdown(load: number, cores: number): { headline: string; examp
 export type Holder = { pid: number; label: string; memMb: number; session: string; isStoppable: boolean }
 export type Diagnosis = { cause: 'memory' | 'other'; headline: string; detail: string; holders: Holder[] }
 
-// Shown only when macOS itself, not the programs, is what keeps the CPU busy.
+// Shown when macOS itself is what keeps the CPU busy, or when memory is compressed heavily enough to cause that.
 export function diagnoseSystem(snap: Snapshot): Diagnosis | null {
   const system = snap.cpuSystemPct
-  if (system == null || snap.cpuPct === null || system < 35 || system <= snap.cpuPct - system) return null
+  const isSystemBusy = system != null && snap.cpuPct !== null && system >= 35 && system > snap.cpuPct - system
+  const isSqueezed = snap.compressedGb != null && !!snap.memTotalGb && snap.compressedGb / snap.memTotalGb >= 0.2
+  if (!isSystemBusy && !isSqueezed) return null
   const holders = snap.sections
     .flatMap(section => section.groups.flatMap(g => g.procs.map(p => ({ pid: p.pid, label: p.label, memMb: p.memMb, session: g.title, isStoppable: section.key !== 'system' }))))
     .sort((a, b) => b.memMb - a.memMb)
     .slice(0, 3)
-  const share = snap.compressedGb != null && snap.memTotalGb ? snap.compressedGb / snap.memTotalGb : 0
-  if (share >= 0.2) {
+  if (isSqueezed) {
     return {
       cause: 'memory',
-      headline: 'macOS is busy squeezing memory',
+      headline: isSystemBusy ? 'macOS is busy squeezing memory' : 'Memory is heavily compressed',
       detail: `${snap.compressedGb!.toFixed(0)} GB of ${snap.memTotalGb!.toFixed(0)} GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.`,
       holders,
     }

@@ -37,15 +37,7 @@ Answer `y` to add the marketplace, then pick a scope. The chip appears above the
 
 The same panel and table also come as a native macOS menu bar app, so you can keep the view open outside Claude Code. It reads the data the mod writes, so keep the mod installed and at least one Claude Code session open.
 
-Install it with Homebrew (macOS 14 or newer):
-
-```
-brew install --cask Stak-Technologies/tap/machine-load
-```
-
-Or download `MachineLoad-<version>.zip` from [Releases](https://github.com/Stak-Technologies/machine-load/releases/latest), unzip it and move `MachineLoad.app` to Applications. It is signed and notarized by Apple, so it opens without a warning.
-
-To build it yourself with Xcode instead:
+There is no download yet. You build it with Xcode (macOS 14 or newer):
 
 ```
 git clone https://github.com/Stak-Technologies/machine-load.git

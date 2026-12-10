@@ -29,6 +29,8 @@ export type Group = {
   containers: ContainerRow[]
 }
 
+export type IdleSession = { pid: number; name: string; folder: string; idleSec: number; memMb: number }
+
 export type Section = {
   key: 'sessions' | 'detached' | 'system'
   title: string
@@ -51,6 +53,8 @@ export type Snapshot = {
   compressedGb?: number | null
   memTotalGb?: number | null
   runnable: number
+  /** Claude sessions that have sat idle for a while, longest first; absent before 0.1.28. */
+  idleSessions?: IdleSession[]
   sections: Section[]
   history: { at: number; load: number }[]
 }
@@ -69,6 +73,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean; pendingStop: number | null }
+    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean; isDiagnosisCollapsed: boolean; isIdleCollapsed: boolean; pendingStop: number | null }
   }
 }
