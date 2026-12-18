@@ -1,8 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
-import type { Snapshot } from '../types'
-import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, explain, slowdown, isUsableSample, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
+import type { Money, Snapshot } from '../types'
+import { DEFAULT_REFRESH_SECONDS, REFRESH_CHOICES, ageOf, buildSnapshot, claudePids, diagnoseSystem, explain, slowdown, isUsableSample, isSessionReadFailed, liveSessions, parsePs, parseRefreshSeconds, severity, verdict } from './sample'
 import type { DockerInput, SessionInfo, Tone } from './sample'
 import { DEMO_SNAPSHOT } from './demo'
 import { details } from './details'
@@ -18,9 +18,17 @@ const view = atom({ plugin: 'machine-load', key: 'view' } as const, DEFAULT_VIEW
 const isDemo = atom({ plugin: 'machine-load', key: 'isDemo' } as const, false)
 const isDetailsOpen = atom({ plugin: 'machine-load', key: 'isDetailsOpen' } as const, false)
 const refreshSeconds = atom({ plugin: 'machine-load', key: 'refreshSeconds' } as const, DEFAULT_REFRESH_SECONDS)
+// The process the person pressed Stop on once; a second press on the same one ends it.
+const pendingStop = atom({ plugin: 'machine-load', key: 'pendingStop' } as const, null as number | null)
 const isMetersCollapsed = atom({ plugin: 'machine-load', key: 'isMetersCollapsed' } as const, false)
 // $.store outlives the session, so the meter box opens the way the person last left it.
 const METERS_COLLAPSED_KEY = 'isMetersCollapsed'
+const isDiagnosisCollapsed = atom({ plugin: 'machine-load', key: 'isDiagnosisCollapsed' } as const, false)
+const isIdleCollapsed = atom({ plugin: 'machine-load', key: 'isIdleCollapsed' } as const, false)
+const DIAGNOSIS_COLLAPSED_KEY = 'isDiagnosisCollapsed'
+
+// The session's cost so far and the last turn's share of it.
+const money = atom({ plugin: 'machine-load', key: 'money' } as const, null as Money | null)
 
 type Shared = { snapshot: Snapshot; cpuSec: Record<string, number> }
 
@@ -60,13 +68,15 @@ async function tick($: Engine) {
       return
     }
 
-    const [ps, loadavg, gpu, memory, cpuBusy, sessionText] = await Promise.all([
+    const [ps, loadavg, gpu, memory, cpuBusy, vmStat, sessionText, codexIndex] = await Promise.all([
       run($, ['ps', '-Ao', 'pid=,ppid=,time=,rss=,state=,comm=']),
-      run($, ['sysctl', '-n', 'vm.loadavg', 'hw.ncpu']),
+      run($, ['sysctl', '-n', 'vm.loadavg', 'hw.ncpu', 'hw.memsize']),
       run($, ['ioreg', '-r', '-d', '1', '-c', 'IOAccelerator']),
       run($, ['memory_pressure', '-Q']),
       run($, ['iostat', '-n', '0', '-c', '2', '-w', '1']),
+      run($, ['vm_stat']),
       run($, ['sh', '-c', 'for f in "$HOME"/.claude/sessions/*.json; do tr -d "\\n" < "$f"; echo; done']),
+      run($, ['sh', '-c', 'tail -n 200 "$HOME/.codex/session_index.jsonl" 2>/dev/null; true']),
     ])
 
     if (!isUsableSample(ps, loadavg)) {
@@ -79,7 +89,7 @@ async function tick($: Engine) {
       .flatMap(line => {
         try {
           const s = JSON.parse(line)
-          return typeof s.pid === 'number' ? [{ pid: s.pid, name: s.name ?? '', cwd: s.cwd ?? '', procStart: s.procStart ?? '' }] : []
+          return typeof s.pid === 'number' ? [{ pid: s.pid, name: s.name ?? '', cwd: s.cwd ?? '', procStart: s.procStart ?? '', status: s.status, statusAt: s.statusUpdatedAt }] : []
         } catch {
           return []
         }
@@ -93,6 +103,11 @@ async function tick($: Engine) {
       }
     }
 
+    if (isSessionReadFailed(sessions, lstartByPid)) {
+      if (shared) await update($, snapshot, () => shared!.snapshot)
+      return
+    }
+
     const base = {
       at,
       ps,
@@ -100,6 +115,8 @@ async function tick($: Engine) {
       gpu,
       memory,
       cpuBusy,
+      vmStat,
+      codexIndex,
       prevCpuSec: shared?.cpuSec ?? {},
       prevAt: shared?.snapshot.at ?? null,
       sessions: liveSessions(sessions, lstartByPid),
@@ -121,10 +138,7 @@ async function tick($: Engine) {
         run($, ['ps', '-E', '-ww', '-o', 'pid=,command=', '-p', list]),
       ])
       // The environment can hold secrets: only CLAUDE_PID is taken from it, and the rest is dropped here.
-      for (const line of envs.split('\n')) {
-        const m = line.trim().match(/^(\d+)\s.*\bCLAUDE_PID=(\d+)\b/)
-        if (m) base.claudePidByPid[Number(m[1])] = Number(m[2])
-      }
+      base.claudePidByPid = claudePids(envs)
       for (const line of args.split('\n')) {
         const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/)
         if (!m) continue
@@ -180,13 +194,25 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const wasCollapsed = (await $.store.get(METERS_COLLAPSED_KEY)) === true
     if (wasCollapsed !== (await read($, isMetersCollapsed))) await update($, isMetersCollapsed, () => wasCollapsed)
+    const wasDiagnosisCollapsed = (await $.store.get(DIAGNOSIS_COLLAPSED_KEY)) === true
+    if (wasDiagnosisCollapsed !== (await read($, isDiagnosisCollapsed))) await update($, isDiagnosisCollapsed, () => wasDiagnosisCollapsed)
     await $.command.register({ name: 'load', description: 'Show this Mac’s load and what is using it (`/load demo` toggles made-up data for screenshots)' })
     void $.ui.open({ id: PANE, title: 'Machine load' })
+    const spent = (await $.session.usage().catch(() => undefined))?.cost?.usd
+    if (spent !== undefined && (await read($, money)) === null) await update($, money, () => ({ total: spent, last: null }))
     void tick($)
     $.clock.every(TICK_MS, () => void tick($))
 
     return next(e)
   })
+
+  on('turn.complete', async ($, e, next) => {
+    // A subagent's cost is already in the session total the main turn reads.
+    const total = e.agentId === undefined ? (await $.session.usage().catch(() => undefined))?.cost?.usd : undefined
+    // A total below the last one means the engine started counting over.
+    if (total !== undefined) await update($, money, m => ({ total, last: m && total >= m.total ? total - m.total : total }))
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'load' }, async ($, e) => {
     if (e.args.trim() === 'demo') {
@@ -204,7 +230,7 @@ export const register: Register = on => {
     const snap = (await read($, isDemo)) ? DEMO_SNAPSHOT : await read($, snapshot)
     if (e.props.hasSurvey || !snap) return next(e)
 
-    return chip($, $.ui.resolve(e), snap)
+    return loadBar($, $.ui.resolve(e), snap, await read($, money))
   })
 
   // The band stacks each mod's row; this re-lays it so the chip sits on the same line as the other rows.
@@ -221,11 +247,13 @@ export const register: Register = on => {
       | { details?: boolean }
       | undefined
     const hasPlot = ponytail?.details === true && Svg && snap.history.length > 1
+    // Ponytail's row already shows the dollars.
+    const mine = others.some(row => row.plugin === 'ponytail') ? chip($, elements, snap) : loadBar($, elements, snap, await read($, money))
 
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
         <Box flexDirection="column" alignItems="flex-start" flexShrink={0} gap={1}>
-          {chip($, elements, snap)}
+          {mine}
           {hasPlot && (
             <Svg source={chart(snap, 120, 32, false)} alt={`Load over the last half hour, now ${formatLoad(snap.load1)}`} width={120} height={32} />
           )}
@@ -261,10 +289,13 @@ export const register: Register = on => {
 
     const isOpen = await read($, isDetailsOpen)
     const slow = slowdown(snap.load1, snap.cores)
+    const shape = await read($, view)
+    // Keys the pane by what is open: without a remount the desktop app snapped scroll to the top after sections were closed and reopened.
+    const layout = [isOpen, shape.isOpenByDefault, ...shape.flipped, await read($, isMetersCollapsed), await read($, isIdleCollapsed), await read($, isDiagnosisCollapsed)].join('|')
     const { Select } = elements as typeof elements & { Select?: any }
 
     return (
-      <Box flexDirection="column" gap={1}>
+      <Box key={layout} flexDirection="column" gap={1}>
         <Box flexDirection="row" alignItems="flex-start" gap={1}>
           {/* The readout wraps inside its own box, so when it runs into the dropdown the slowdown drops under the number while the dropdown stays put. */}
           <Box flexDirection="row" flexWrap="wrap" alignItems="flex-end" columnGap={1} flexGrow={1} flexShrink={1} minWidth={0}>
@@ -299,7 +330,8 @@ export const register: Register = on => {
           5 min {formatLoad(snap.load5)} · 15 min {formatLoad(snap.load15)}
         </Text>
         <Text>{explain(snap.cores)}</Text>
-        {meters($, elements, snap, await read($, isMetersCollapsed))}
+        {meters($, elements, snap, await read($, isMetersCollapsed), await read($, pendingStop), await read($, isDiagnosisCollapsed))}
+        {idleBox($, elements, snap, await read($, pendingStop), await read($, isIdleCollapsed))}
         {Svg && snap.history.length > 1 && (
           <Svg
             source={chart(snap)}
@@ -309,7 +341,7 @@ export const register: Register = on => {
           />
         )}
         <Button
-          key="details"
+          key={isOpen ? 'details:open' : 'details'}
           label={isOpen ? 'Hide details' : 'What is using it?'}
           variant="secondary"
           onPress={async () => {
@@ -353,12 +385,20 @@ ${system > 0 ? `<rect class="f" opacity="0.45" x="${w(own)}" width="${w(Math.min
 </svg>`
 }
 
-function meters($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, isCollapsed: boolean) {
+// A tile cannot be pressed as a whole (only a Button is), so its header row is the one wide press target, at the top where a tall tile never hides it.
+// The hover colors the whole tile's border, which reads the same way.
+// Trailing no-break spaces stretch a header Button toward the tile's width, so more of the top row answers a click.
+const HEADER_CHARS = 44
+const wide = (label: string) => label + '\u00a0'.repeat(Math.max(0, HEADER_CHARS - label.length))
+const HOVER_BORDER = { borderColor: 'suggestion' } as const
+
+function meters($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, isCollapsed: boolean, pending: number | null, isDiagnosisCollapsed: boolean) {
   const { Box, Text, Button, Svg } = elements as typeof elements & { Svg?: any }
   const toggle = async () => {
     await update($, isMetersCollapsed, () => !isCollapsed)
     await $.store.set(METERS_COLLAPSED_KEY, !isCollapsed)
   }
+  const found = diagnoseSystem(snap)
   const system = snap.cpuSystemPct ?? null
   const used = snap.memFreePct === null ? null : 100 - snap.memFreePct
   const rows = [
@@ -379,21 +419,32 @@ function meters($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: 
       {pct(r.value)}
     </Text>
   )
+  // Shown at the right of the header, so a squeezed Mac is visible while the tile is closed.
+  const alert = found && (
+    <Text key="meters-alert" color="warning" weight="semibold">
+      ⚠
+    </Text>
+  )
 
   // A Button holds only text, so the collapsed summary is one Button and the open box keeps its bars outside it.
   if (isCollapsed) {
     return (
-      <Box key="meters" borderStyle="round" borderColor={worst} paddingX={1}>
+      <Box key="meters" borderStyle="round" borderColor={worst} hover={HOVER_BORDER} paddingX={1} flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
         {/* No label: a desktop draws the label, so an explicit one replaced the figures. */}
-        <Button key="meters-toggle" plain onPress={toggle}>
-          {rows.flatMap((r, i) => [i > 0 ? '   ' : '', `${r.label} `, figure(r)])}
+        <Button key={isCollapsed ? 'meters-toggle:shut' : 'meters-toggle'} plain onPress={toggle}>
+          {['▸ ', ...rows.flatMap((r, i) => [i > 0 ? '   ' : '', `${r.label} `, figure(r)]), '\u00a0'.repeat(4)]}
         </Button>
+        {alert}
       </Box>
     )
   }
 
   return (
-    <Box key="meters" flexDirection="column" gap={1} borderStyle="round" borderColor={worst} paddingX={1}>
+    <Box key="meters" flexDirection="column" gap={1} borderStyle="round" borderColor={worst} hover={HOVER_BORDER} paddingX={1}>
+      <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+        <Button key={isCollapsed ? 'meters-toggle:shut' : 'meters-toggle'} plain label={wide('▾ This Mac')} onPress={toggle} />
+        {alert}
+      </Box>
       {rows.map(r => (
         <Box key={r.key} flexDirection="row" alignItems="center" columnGap={1}>
           <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
@@ -406,12 +457,10 @@ function meters($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: 
           {Svg && <Svg source={bar(r.value, r.tone, r.system)} alt={`${r.label} ${pct(r.value)}`} width={BAR_W} height={6} />}
         </Box>
       ))}
-      <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
-        <Text size="caption" dimColor tabular>
-          {snap.cores} cores, {snap.runnable} programs running right now
-        </Text>
-        <Button key="meters-toggle" label="Collapse" plain dimColor onPress={toggle} />
-      </Box>
+      <Text size="caption" dimColor tabular>
+        {snap.cores} cores, {snap.runnable} programs running right now
+      </Text>
+      {found && memorySection($, elements, snap, found, pending, isDiagnosisCollapsed)}
     </Box>
   )
 }
@@ -449,6 +498,152 @@ function chip($: Engine, { Box, Text, Button }: ReturnType<Engine['ui']['resolve
         plain
         onPress={() => $.ui.open({ id: PANE, title: 'Machine load' })}
       />
+    </Box>
+  )
+}
+
+// A chip, a memory stick and a screen; a terminal has no Svg and keeps the words.
+const ICONS = {
+  Processor: '<rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/>',
+  Memory: '<rect x="1.5" y="4.5" width="13" height="6" rx="1"/><path d="M4.5 6.5v2M8 6.5v2M11.5 6.5v2M3.5 10.5V13M6.5 10.5V13M9.5 10.5V13M12.5 10.5V13"/>',
+  Graphics: '<rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M8 11v2.5M5 13.5h6"/>',
+}
+
+const icon = (label: keyof typeof ICONS) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14">
+<style>g{fill:none;stroke:#6b7079;stroke-width:1.3;stroke-linecap:round}@media (prefers-color-scheme: dark){g{stroke:#9aa0aa}}</style>
+<g>${ICONS[label]}</g>
+</svg>`
+
+function loadBar($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, cost: Money | null) {
+  const { Box, Text } = elements
+  const { Svg } = elements as typeof elements & { Svg?: any }
+  const used = snap.memFreePct === null ? null : 100 - snap.memFreePct
+  const figures = [
+    ['Processor', snap.cpuPct, severity(snap.cpuPct, 70, 90)],
+    ['Memory', used, severity(used, 75, 90)],
+    ['Graphics', snap.gpuPct, severity(snap.gpuPct, 70, 90)],
+  ] as const
+  return (
+    <Box key="machine-load-bar" flexDirection="row" alignItems="center" gap={2}>
+      {chip($, elements, snap)}
+      {Svg && snap.history.length > 1 && (
+        <Svg source={chart(snap, 90, 18, false)} alt={`Load over the last half hour, now ${formatLoad(snap.load1)}`} width={90} height={18} />
+      )}
+      {figures.map(([label, value, tone]) => (
+        <Box key={label} flexDirection="row" alignItems="center" columnGap={1}>
+          {Svg ? <Svg source={icon(label)} alt={label} width={14} height={14} /> : <Text dimColor>{label}</Text>}
+          <Text tabular color={tone === 'success' ? undefined : tone}>{pct(value)}</Text>
+        </Box>
+      ))}
+      {typeof cost?.total === 'number' && <Text>${cost.total.toFixed(2)}</Text>}
+      {typeof cost?.last === 'number' && <Text dimColor>last ${cost.last.toFixed(2)}</Text>}
+    </Box>
+  )
+}
+
+// Ends one program, only on a second press, and only if it is still the one that was listed.
+async function stopProcess($: Engine, snap: Snapshot, pid: number, label: string) {
+  const stillListed = snap.sections.some(section => section.key !== 'system' && section.groups.some(g => g.procs.some(p => p.pid === pid && p.label === label)))
+  await update($, pendingStop, () => null)
+  if (!stillListed) return
+  await run($, ['kill', '-TERM', String(pid)])
+  $.ui.toast(`Asked ${label} to stop. The load meter updates on the next sample.`)
+}
+
+// Ends one idle session's program, only on a second press, and only if it is still the idle one that was listed.
+async function stopSession($: Engine, snap: Snapshot, pid: number, name: string) {
+  const stillIdle = (snap.idleSessions ?? []).some(s => s.pid === pid && s.name === name)
+  await update($, pendingStop, () => null)
+  if (!stillIdle) return
+  await run($, ['kill', '-TERM', String(pid)])
+  $.ui.toast(`Asked "${name}" to stop. Its history is kept; send it a message to pick it up again.`)
+}
+
+const formatIdle = (sec: number) => (sec >= 86400 ? `${Math.floor(sec / 86400)} d ${Math.floor((sec % 86400) / 3600)} h` : sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.floor((sec % 3600) / 60)} min` : `${Math.floor(sec / 60)} min`)
+
+function idleBox($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, pending: number | null, isCollapsed: boolean) {
+  const idle = snap.idleSessions ?? []
+  const chats = snap.codexChats ?? []
+  if (idle.length === 0 && chats.length === 0) return null
+  const { Box, Text, Button } = elements
+  const freeGb = idle.reduce((sum, s) => sum + s.memMb, 0) / 1024
+  const headline = idle.length > 0 ? `${idle.length} idle Claude sessions hold ${freeGb.toFixed(1)} GB` : `${chats.length} recent Codex chats`
+  const toggle = () => update($, isIdleCollapsed, () => !isCollapsed)
+  return (
+    <Box key="idle-sessions" flexDirection="column" gap={1} borderStyle="round" hover={HOVER_BORDER} paddingX={1}>
+      <Button key={isCollapsed ? 'idle-toggle:shut' : 'idle-toggle'} plain label={wide(`${isCollapsed ? '▸' : '▾'} ${headline}`)} onPress={toggle} />
+      {!isCollapsed && idle.length > 0 && (
+        <Text size="caption" dimColor>
+          Each open session keeps a program running. Stopping one frees its memory and keeps its history; sending it a message starts it again.
+        </Text>
+      )}
+      {!isCollapsed &&
+        idle.map(session => (
+          <Box key={`idle-${session.pid}`} flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+            <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+              <Text>{session.name}</Text>
+              <Text size="caption" dimColor tabular>
+                {session.folder} · idle {formatIdle(session.idleSec)} · {session.memMb} MB
+              </Text>
+            </Box>
+            <Button
+              key={`stop-session-${session.pid}`}
+              variant="secondary"
+              label={pending === session.pid ? 'Press again to stop' : 'Stop'}
+              onPress={async () => (pending === session.pid ? stopSession($, snap, session.pid, session.name) : update($, pendingStop, () => session.pid))}
+            />
+          </Box>
+        ))}
+      {!isCollapsed && chats.length > 0 && (
+        <Box key="codex-chats" flexDirection="column">
+          <Text weight="medium">Codex chats</Text>
+          <Text size="caption" dimColor>
+            Saved chats with no program of their own, so there is nothing to stop.
+          </Text>
+          {chats.map(chat => (
+            <Text key={`codex-${chat.id}`} size="caption" tabular>
+              {chat.name} · last used {formatIdle(chat.idleSec)} ago
+            </Text>
+          ))}
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+function memorySection($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, found: NonNullable<ReturnType<typeof diagnoseSystem>>, pending: number | null, isCollapsed: boolean) {
+  const { Box, Text, Button } = elements
+  const toggle = async () => {
+    await update($, isDiagnosisCollapsed, () => !isCollapsed)
+    await $.store.set(DIAGNOSIS_COLLAPSED_KEY, !isCollapsed)
+  }
+  return (
+    <Box key="diagnosis" flexDirection="column" gap={1} borderStyle="round" paddingX={1} hover={HOVER_BORDER}>
+      <Button key={isCollapsed ? 'diagnosis-toggle:shut' : 'diagnosis-toggle'} plain label={wide(`${isCollapsed ? '▸' : '▾'} ${found.headline}`)} onPress={toggle} />
+      {!isCollapsed && (
+        <Text size="caption" dimColor>
+          {found.detail}
+        </Text>
+      )}
+      {!isCollapsed &&
+        found.holders.map(holder => (
+          <Box key={`holder-${holder.pid}`} flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+            <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+              <Text>{holder.label}</Text>
+              <Text size="caption" dimColor tabular>
+                {holder.session} · {(holder.memMb / 1024).toFixed(1)} GB
+              </Text>
+            </Box>
+            {holder.isStoppable && (
+              <Button
+                key={`stop-${holder.pid}`}
+                variant="secondary"
+                label={pending === holder.pid ? 'Press again to stop' : 'Stop'}
+                onPress={async () => (pending === holder.pid ? stopProcess($, snap, holder.pid, holder.label) : update($, pendingStop, () => holder.pid))}
+              />
+            )}
+          </Box>
+        ))}
     </Box>
   )
 }

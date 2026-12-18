@@ -29,12 +29,18 @@ export type Group = {
   containers: ContainerRow[]
 }
 
+export type IdleSession = { pid: number; name: string; folder: string; idleSec: number; memMb: number }
+
+export type CodexChat = { id: string; name: string; idleSec: number }
+
 export type Section = {
-  key: 'sessions' | 'detached' | 'system'
+  key: 'sessions' | 'ai' | 'detached' | 'system'
   title: string
   cpu: number
   groups: Group[]
 }
+
+export type Money = { total: number; last: number | null }
 
 export type Snapshot = {
   at: number
@@ -47,7 +53,14 @@ export type Snapshot = {
   cpuSystemPct?: number | null
   gpuPct: number | null
   memFreePct: number | null
+  /** Memory the compressor occupies, and the Mac's total; absent before 0.1.21. */
+  compressedGb?: number | null
+  memTotalGb?: number | null
   runnable: number
+  /** Claude sessions that have sat idle for a while, longest first; absent before 0.1.28. */
+  idleSessions?: IdleSession[]
+  /** Recently used Codex chats, newest first; absent before 0.1.31. */
+  codexChats?: CodexChat[]
   sections: Section[]
   history: { at: number; load: number }[]
 }
@@ -66,6 +79,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean }
+    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean; isDiagnosisCollapsed: boolean; isIdleCollapsed: boolean; pendingStop: number | null; money: Money | null }
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { arrange, buildSnapshot, describe, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
+import { aiAppOf, codexChats, idleSessions, buildSnapshot, claudePids, describe, diagnoseSystem, isSessionReadFailed, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -122,17 +122,6 @@ test('search ignores case, spaces and dashes', async () => {
   expect(matches('', 'anything')).toBe(true)
 })
 
-test('rows hold their place between samples until a resort', async () => {
-  const cpu = (x: { k: string; cpu: number }) => x.k
-  const desc = (a: { cpu: number }, b: { cpu: number }) => b.cpu - a.cpu
-  const first = arrange(undefined, [{ k: 'a', cpu: 1 }, { k: 'b', cpu: 9 }], cpu, desc, false)
-  expect(first.map(cpu)).toEqual(['b', 'a'])
-  const later = arrange(['b', 'a'], [{ k: 'a', cpu: 50 }, { k: 'b', cpu: 2 }, { k: 'c', cpu: 99 }], cpu, desc, false)
-  expect(later.map(cpu)).toEqual(['b', 'a', 'c'])
-  const resorted = arrange(['b', 'a'], [{ k: 'a', cpu: 50 }, { k: 'b', cpu: 2 }, { k: 'c', cpu: 99 }], cpu, desc, true)
-  expect(resorted.map(cpu)).toEqual(['c', 'a', 'b'])
-})
-
 test('a job let go of by its shell is still credited through CLAUDE_PID', async () => {
   const { snapshot } = buildSnapshot({
     at: 20_000,
@@ -231,4 +220,82 @@ test('CPU % is the whole Mac from iostat, including macOS itself, not the sum of
 test('meter colors turn amber and red at their thresholds', async () => {
   expect([69, 70, 89, 90].map(v => severity(v, 70, 90))).toEqual(['success', 'warning', 'warning', 'error'])
   expect(severity(null, 70, 90)).toBe('success')
+})
+
+test('the diagnosis shows when macOS is the busy part or memory is heavily compressed', () => {
+  const snap = (cpuPct: number, system: number, compressedGb: number) =>
+    ({ at: 1, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct, cpuSystemPct: system, gpuPct: null, memFreePct: null, runnable: 1, history: [], compressedGb, memTotalGb: 64, sections: [] }) as any
+  expect(diagnoseSystem(snap(90, 20, 2))).toBeNull()
+  expect(diagnoseSystem(snap(90, 20, 30))?.headline).toBe('Memory is heavily compressed')
+  expect(diagnoseSystem(snap(90, 70, 25))?.cause).toBe('memory')
+  expect(diagnoseSystem(snap(90, 70, 2))?.cause).toBe('other')
+  expect(Math.round(parseCompressedGb('page size of 16384 bytes\nPages occupied by compressor:  1640057.')! * 10)).toBe(250)
+  expect(parseLoad('{ 1.0 2.0 3.0 }\n10\n68719476736').memBytes).toBe(68719476736)
+})
+
+test('a timed-out session read is not published as a Mac with no sessions', () => {
+  const session = { pid: 5, name: 'a', cwd: '/x', procStart: 'Mon' }
+  expect(isSessionReadFailed([], {})).toBe(true)
+  expect(isSessionReadFailed([session], {})).toBe(true)
+  expect(isSessionReadFailed([session], { 5: 'Mon' })).toBe(false)
+})
+
+test('only sessions idle for 30 minutes or more are listed, longest first, with their memory', async () => {
+  const now = 10_000_000_000
+  const rows = [{ pid: 1, ppid: 0, cpuSec: 0, rssKb: 409600, isRunnable: false, comm: 'claude' }]
+  const mk = (pid: number, status: string, agoMin: number) => ({ pid, name: `s${pid}`, cwd: '/a/b', procStart: 'x', status, statusAt: now - agoMin * 60_000 })
+  const found = idleSessions([mk(1, 'idle', 120), mk(2, 'idle', 29), mk(3, 'busy', 600), mk(4, 'idle', 300), { pid: 5, name: 'old', cwd: '/c', procStart: 'x' }], rows, now)
+  expect(found.map(s => s.pid)).toEqual([4, 1])
+  expect(found[1]!.memMb).toBe(400)
+})
+
+test('AI apps are grouped by app, even when quiet, and are not offered a Stop', async () => {
+  const { snapshot } = buildSnapshot({
+    at: 20_000,
+    ps: ['10 1 0:00.00 400000 S /Applications/ChatGPT.app/Contents/MacOS/ChatGPT', '11 1 0:00.00 800000 S /usr/local/bin/ollama'].join('\n'),
+    loadavg: '{ 1 1 1 }\n10', gpu: '', memory: '', prevCpuSec: {}, prevAt: null, sessions: [], argsByPid: {}, cwdByPid: {}, ageByPid: {}, claudePidByPid: {}, docker: null, history: [],
+  })
+  const ai = snapshot.sections.find(s => s.key === 'ai')!
+  expect(ai.title).toBe('AI apps')
+  expect(ai.groups.map(g => g.title).sort()).toEqual(['ChatGPT', 'Ollama'])
+  expect(aiAppOf('/System/Library/X/CursorUIViewService')).toBe(null)
+  const holders = diagnoseSystem({ ...snapshot, compressedGb: 30, memTotalGb: 64 })!.holders
+  expect(holders.length).toBe(2)
+  expect(holders.some(h => h.isStoppable)).toBe(false)
+})
+
+test('Codex chats list the latest line per chat, newest first, within 30 days', async () => {
+  const now = Date.parse('2026-12-10T00:00:00Z')
+  const line = (id: string, name: string, at: string) => JSON.stringify({ id, thread_name: name, updated_at: at })
+  const found = codexChats([line('a', 'Old name', '2026-12-01T00:00:00Z'), line('b', 'Beta', '2026-12-09T00:00:00Z'), line('a', 'Alpha', '2026-12-05T00:00:00Z'), line('c', 'Ancient', '2026-01-01T00:00:00Z'), 'junk'].join('\n'), now)
+  expect(found.map(c => c.name)).toEqual(['Beta', 'Alpha'])
+  expect(found[0]!.idleSec).toBe(86400)
+})
+
+test('CLAUDE_PID is not trusted from inside tmux', async () => {
+  expect(claudePids(['500 node jest CLAUDE_PID=99 TMUX=/private/tmp/tmux-501/default,1,0', '501 node jest CLAUDE_PID=99 HOME=/Users/me'].join('\n'))).toEqual({ 501: 99 })
+
+  const owners = (cwds: string[], ps: string[]) =>
+    buildSnapshot({
+      at: 20_000,
+      ps: ['99 1 0:10.00 1000 S claude', ...ps].join('\n'),
+      loadavg: '{ 1 1 1 }\n10',
+      gpu: '',
+      memory: '',
+      prevCpuSec: { 500: 10 },
+      prevAt: 10_000,
+      sessions: [{ pid: 99, name: 'Orchestrator', cwd: '/x/app', procStart: 'x' }, ...cwds.map((cwd, i) => ({ pid: 100 + i, name: `Gate ${i}`, cwd, procStart: 'x' }))],
+      argsByPid: {},
+      cwdByPid: { 500: '/x/app-gate' },
+      ageByPid: {},
+      claudePidByPid: { 500: 99 },
+      docker: null,
+      history: [],
+    }).snapshot.sections.map(s => [s.key, s.groups[0]?.title])
+  const underTmux = ['300 1 0:00.00 1000 S /opt/homebrew/bin/tmux', '500 300 0:20.00 1000 R node']
+
+  expect(owners([], underTmux)).toEqual([['detached', 'app-gate']])
+  expect(owners(['/x/app-gate'], underTmux)).toEqual([['sessions', 'Gate 0']])
+  expect(owners(['/x/app-gate', '/x/app-gate'], underTmux)).toEqual([['detached', 'app-gate']])
+  expect(owners([], ['99 1 0:10.00 1000 S claude', '500 99 0:20.00 1000 R node'])).toEqual([['sessions', 'Orchestrator']])
 })
