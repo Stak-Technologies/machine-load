@@ -164,7 +164,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
           />
         </Box>
         <Button
-          key="toggle-all"
+          key={isAllOpen ? 'toggle-all' : 'toggle-all:shut'}
           variant="secondary"
           label={isAllOpen ? 'Collapse all' : 'Expand all'}
           onPress={() => setView(v => ({ ...v, isOpenByDefault: !isAllOpen, flipped: [] }))}
@@ -177,7 +177,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
           {COLUMNS.map(c => (
             <Box key={`h-${c.column}`} width={c.width} justifyContent={c.column === 'name' ? 'flex-start' : 'flex-end'}>
               <Button
-                key={`sort-${c.column}`}
+                key={`sort-${c.column}${view.sort.column === c.column ? (view.sort.isDescending ? ':desc' : ':asc') : ''}`}
                 plain
                 label={view.sort.column === c.column ? `${c.label} ${view.sort.isDescending ? '↓' : '↑'}` : c.label}
                 onPress={() => pressHeader(c.column)}
@@ -192,7 +192,7 @@ export function details($: Engine, elements: Elements, snap: Snapshot, storedVie
             <Box width={COLUMNS[0]!.width} flexDirection="column" paddingLeft={line.depth * 2}>
               {line.toggle ? (
                 <Button
-                  key={`t-${line.key}`}
+                  key={`t-${line.key}${line.toggle.isOpen ? '' : ':shut'}`}
                   plain
                   label={`${line.toggle.isOpen ? '▾' : '▸'} ${line.name}`}
                   onPress={line.toggle.onPress}
