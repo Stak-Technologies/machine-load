@@ -67,7 +67,7 @@ test('first open is fully expanded, so one press collapses all and one more expa
   expect(shut.includes('▸ Mac apps and system (1)')).toBe(true)
   expect(shut.some((l: string) => l.includes('Billing API'))).toBe(false)
 
-  await ui.press({ key: 'toggle-all' } as any)
+  await ui.press({ key: 'toggle-all:shut' } as any)
   expect((await labels()).includes('Collapse all')).toBe(true)
   await ui.unmount()
 })
@@ -124,7 +124,7 @@ test('rows stay sorted when values change, rows are new, or a group is opened la
   snap.sections[0].groups[1].cpu = 99
   snap.sections[0].groups.push({ key: 's3', title: 'Zeta', cpu: 200, procs: [row('p4', 'Vite', 200)], containers: [] })
   await ui.press({ key: 't-s1' } as any)
-  await ui.press({ key: 't-s1' } as any)
+  await ui.press({ key: 't-s1:shut' } as any)
   const later = await labels()
   expect(later.indexOf('▾ Zeta') < later.indexOf('▾ Mobile release')).toBe(true)
   expect(later.indexOf('▾ Mobile release') < later.indexOf('▾ Billing API')).toBe(true)

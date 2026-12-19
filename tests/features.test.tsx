@@ -94,7 +94,7 @@ test('the details button opens and hides the table and its footer note', async (
   await ui.press({ key: 'details' } as any)
   expect((await buttons(ui)).includes('Hide details')).toBe(true)
   expect((await texts(ui)).includes('share of one core')).toBe(true)
-  await ui.press({ key: 'details' } as any)
+  await ui.press({ key: 'details:open' } as any)
   expect((await buttons(ui)).includes('▾ Billing API')).toBe(false)
   await ui.unmount()
 })
@@ -116,7 +116,7 @@ test('each column header sorts by it, and a second press reverses it', async ($,
   await ui.press({ key: 'sort-name' } as any)
   expect((await buttons(ui)).includes('Name ↑')).toBe(true)
   expect(await order()).toEqual(['▾ Billing API', '▾ Mobile release'])
-  await ui.press({ key: 'sort-name' } as any)
+  await ui.press({ key: 'sort-name:asc' } as any)
   expect((await buttons(ui)).includes('Name ↓')).toBe(true)
   expect(await order()).toEqual(['▾ Mobile release', '▾ Billing API'])
   for (const [key, label] of [['sort-age', 'Running ↓'], ['sort-mem', 'Memory ↓'], ['sort-cpu', 'CPU ↓']]) {
@@ -216,7 +216,7 @@ test('the meter box collapses to one line of colored figures and back, and remem
   await ui.press({ key: 'meters-toggle' } as any)
 
   expect((await bars(ui)).length).toBe(0)
-  const summary = (await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) as any
+  const summary = (await ui.find({ type: 'Button', key: 'meters-toggle:shut' } as any)) as any
   // The desktop draws a Button's label; with no label of our own it is the figures themselves.
   expect(summary.props.label).toBe('▸ Processor 97%   Memory 40%   Graphics 10%\u00a0\u00a0\u00a0\u00a0')
   const figures = (await ui.findAll({ type: 'Text' })).filter((t: any) => /^\d+%$/.test(t.text)).map((t: any) => [t.text, t.props.color])
@@ -224,7 +224,7 @@ test('the meter box collapses to one line of colored figures and back, and remem
   expect((await meterBox(ui)).map((b: any) => b.props.borderColor)).toEqual(['error'])
   expect(saved.isMetersCollapsed).toBe(true)
 
-  await ui.press({ key: 'meters-toggle' } as any)
+  await ui.press({ key: 'meters-toggle:shut' } as any)
   expect((await bars(ui)).length).toBe(3)
   expect(saved.isMetersCollapsed).toBe(false)
   await ui.unmount()
@@ -241,7 +241,7 @@ test('a new session opens the meter box the way it was last left', async ($, on)
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
   expect((await bars(ui)).length).toBe(0)
-  expect((await ui.find({ type: 'Button', key: 'meters-toggle' } as any)) !== undefined).toBe(true)
+  expect((await ui.find({ type: 'Button', key: 'meters-toggle:shut' } as any)) !== undefined).toBe(true)
   await ui.unmount()
 })
 
@@ -260,7 +260,7 @@ test('system CPU above program CPU explains itself, and Stop needs a second pres
   await ui.press({ key: 'diagnosis-toggle' } as any)
   expect((await labels()).includes('▸ macOS is busy squeezing memory')).toBe(true)
   expect((await labels()).some((l: string) => l.includes('stop') || l === 'Stop')).toBe(false)
-  await ui.press({ key: 'diagnosis-toggle' } as any)
+  await ui.press({ key: 'diagnosis-toggle:shut' } as any)
   expect((await labels()).includes('▾ macOS is busy squeezing memory')).toBe(true)
   expect((await labels()).includes('Collapse')).toBe(false)
 
@@ -281,5 +281,15 @@ test('idle sessions are listed with how long they have been idle, and Stop needs
   expect((await labels()).includes('Press again to stop')).toBe(true)
   await ui.press({ key: 'idle-toggle' } as any)
   expect((await labels()).includes('▸ 1 idle Claude sessions hold 0.4 GB')).toBe(true)
+  await ui.unmount()
+})
+
+test('recent Codex chats are listed with when they were last used, with no Stop', async ($, on) => {
+  store(on)
+  seed(on, { ...SNAP, codexChats: [{ id: 'a', name: 'Recipe ideas', idleSec: 2 * 86400 }] })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as any)
+  expect(await ui.find({ type: 'Text', text: /Recipe ideas · last used 2 d 0 h ago/ } as any)).toBeDefined()
+  const labels = (await ui.findAll({ type: 'Button' } as any)).map((b: any) => String(b.props.label))
+  expect(labels.includes('Stop')).toBe(false)
   await ui.unmount()
 })

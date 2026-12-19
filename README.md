@@ -12,9 +12,9 @@ An unofficial open-source utility from Stak Technologies. Not a supported produc
 
 ## What you get
 
-- **A load chip above the prompt.** It shows the load average with a coloured dot (calm, busy, overloaded) and opens the panel when clicked. When another mod already has a row there, the chip sits on the same line. It also adds a small 30-minute load chart beside the [ponytail](https://github.com/DietrichGebert/ponytail) band when that band is expanded.
+- **A load chip above the prompt.** It shows the load average with a coloured dot (calm, busy, overloaded) and opens the panel when clicked. When another mod already has a row there, the chip sits on the same line. On its own, the chip is a compact bar with a small load chart, processor, memory and graphics use, the session's cost and the last turn's cost. It also adds a small 30-minute load chart beside the [ponytail](https://github.com/DietrichGebert/ponytail) band when that band is expanded.
 - **A side panel** (`/load`) that explains the load number in plain English ("on average 34 tasks wanted the processor at once; your Mac has 10 cores"), with a 30-minute load chart and CPU, GPU and memory figures.
-- **A details table** with sortable columns (name, running time, CPU, memory). Rows hold their place between refreshes, so the list doesn't jump while you read it. It has three collapsible sections:
+- **A details table** with sortable columns (name, running time, CPU, memory). Rows stay sorted by the column you pick as values change. It has three collapsible sections:
   - **Claude sessions:** each session's processes and Docker containers.
   - **Detached jobs:** work whose session has ended, grouped by folder.
   - **Mac apps and system.**
@@ -54,7 +54,7 @@ The load number appears in the menu bar; click it for the panel. See [macos/READ
 In order:
 
 1. **Parent processes.** Walk up a process's parents until reaching a live Claude Code session (from `~/.claude/sessions/*.json`, checked against the process start time so a reused PID is not credited to the wrong session).
-2. **`CLAUDE_PID`.** Background jobs whose shell exited are re-parented to launchd but still carry the `CLAUDE_PID` of the session that started them. Only that one variable is read from a process's environment, and the rest is discarded straight away.
+2. **`CLAUDE_PID`.** Background jobs whose shell exited are re-parented to launchd but still carry the `CLAUDE_PID` of the session that started them. Only that one variable is read from a process's environment, and the rest is discarded straight away. Inside tmux it is ignored: every job there inherits the value of whoever started the tmux server, so those are matched by folder or listed as detached.
 3. **Docker.**
    - A container is tied to the `docker run` command that started it, and that command is traced as in steps 1–2.
    - If you pass `-e CI_SHA=<commit>` to `docker run` (and optionally `-e CI_BRANCH=<branch>`), the match is exact and the branch is shown.

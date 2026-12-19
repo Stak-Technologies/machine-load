@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { idleSessions, buildSnapshot, describe, diagnoseSystem, isSessionReadFailed, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
+import { aiAppOf, codexChats, idleSessions, buildSnapshot, claudePids, describe, diagnoseSystem, isSessionReadFailed, parseCompressedGb, parseLoad, explain, formatAge, slowdown, isUsableSample, liveSessions, matches, owningSession, parseCpuBusy, parseCpuTime, parseRefreshSeconds, severity } from '../hooks/sample'
 
 test('cpu time parses minutes, hours and days', async () => {
   expect(parseCpuTime('1:30.50')).toBe(90.5)
@@ -247,4 +247,55 @@ test('only sessions idle for 30 minutes or more are listed, longest first, with 
   const found = idleSessions([mk(1, 'idle', 120), mk(2, 'idle', 29), mk(3, 'busy', 600), mk(4, 'idle', 300), { pid: 5, name: 'old', cwd: '/c', procStart: 'x' }], rows, now)
   expect(found.map(s => s.pid)).toEqual([4, 1])
   expect(found[1]!.memMb).toBe(400)
+})
+
+test('AI apps are grouped by app, even when quiet, and are not offered a Stop', async () => {
+  const { snapshot } = buildSnapshot({
+    at: 20_000,
+    ps: ['10 1 0:00.00 400000 S /Applications/ChatGPT.app/Contents/MacOS/ChatGPT', '11 1 0:00.00 800000 S /usr/local/bin/ollama'].join('\n'),
+    loadavg: '{ 1 1 1 }\n10', gpu: '', memory: '', prevCpuSec: {}, prevAt: null, sessions: [], argsByPid: {}, cwdByPid: {}, ageByPid: {}, claudePidByPid: {}, docker: null, history: [],
+  })
+  const ai = snapshot.sections.find(s => s.key === 'ai')!
+  expect(ai.title).toBe('AI apps')
+  expect(ai.groups.map(g => g.title).sort()).toEqual(['ChatGPT', 'Ollama'])
+  expect(aiAppOf('/System/Library/X/CursorUIViewService')).toBe(null)
+  const holders = diagnoseSystem({ ...snapshot, compressedGb: 30, memTotalGb: 64 })!.holders
+  expect(holders.length).toBe(2)
+  expect(holders.some(h => h.isStoppable)).toBe(false)
+})
+
+test('Codex chats list the latest line per chat, newest first, within 30 days', async () => {
+  const now = Date.parse('2026-12-10T00:00:00Z')
+  const line = (id: string, name: string, at: string) => JSON.stringify({ id, thread_name: name, updated_at: at })
+  const found = codexChats([line('a', 'Old name', '2026-12-01T00:00:00Z'), line('b', 'Beta', '2026-12-09T00:00:00Z'), line('a', 'Alpha', '2026-12-05T00:00:00Z'), line('c', 'Ancient', '2026-01-01T00:00:00Z'), 'junk'].join('\n'), now)
+  expect(found.map(c => c.name)).toEqual(['Beta', 'Alpha'])
+  expect(found[0]!.idleSec).toBe(86400)
+})
+
+test('CLAUDE_PID is not trusted from inside tmux', async () => {
+  expect(claudePids(['500 node jest CLAUDE_PID=99 TMUX=/private/tmp/tmux-501/default,1,0', '501 node jest CLAUDE_PID=99 HOME=/Users/me'].join('\n'))).toEqual({ 501: 99 })
+
+  const owners = (cwds: string[], ps: string[]) =>
+    buildSnapshot({
+      at: 20_000,
+      ps: ['99 1 0:10.00 1000 S claude', ...ps].join('\n'),
+      loadavg: '{ 1 1 1 }\n10',
+      gpu: '',
+      memory: '',
+      prevCpuSec: { 500: 10 },
+      prevAt: 10_000,
+      sessions: [{ pid: 99, name: 'Orchestrator', cwd: '/x/app', procStart: 'x' }, ...cwds.map((cwd, i) => ({ pid: 100 + i, name: `Gate ${i}`, cwd, procStart: 'x' }))],
+      argsByPid: {},
+      cwdByPid: { 500: '/x/app-gate' },
+      ageByPid: {},
+      claudePidByPid: { 500: 99 },
+      docker: null,
+      history: [],
+    }).snapshot.sections.map(s => [s.key, s.groups[0]?.title])
+  const underTmux = ['300 1 0:00.00 1000 S /opt/homebrew/bin/tmux', '500 300 0:20.00 1000 R node']
+
+  expect(owners([], underTmux)).toEqual([['detached', 'app-gate']])
+  expect(owners(['/x/app-gate'], underTmux)).toEqual([['sessions', 'Gate 0']])
+  expect(owners(['/x/app-gate', '/x/app-gate'], underTmux)).toEqual([['detached', 'app-gate']])
+  expect(owners([], ['99 1 0:10.00 1000 S claude', '500 99 0:20.00 1000 R node'])).toEqual([['sessions', 'Orchestrator']])
 })
