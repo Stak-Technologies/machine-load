@@ -9,7 +9,7 @@ test does not exist.
 
 Status: `planned` · `done` · `n/a` (only makes sense on one side) · `mod-todo` (Swift has it, note sent to the mod's session)
 
-Last mod commit checked: `b41e9f1` (v0.1.30)
+Last mod commit checked: `bfe02ca` (v0.1.37)
 
 | Feature | Mod (file) | Swift (file) | Mod tests | App tests | Status |
 | --- | --- | --- | --- | --- | --- |
