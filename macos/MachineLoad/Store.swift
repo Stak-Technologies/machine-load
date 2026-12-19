@@ -95,6 +95,8 @@ final class Store {
     /// The snapshot's own list when the mod wrote one, else what the session registry says. Demo mode lists none.
     var idleSessions: [IdleSession] { isDemo ? (Demo.snapshot.idleSessions ?? []) : (file?.idleSessions ?? registryIdle) }
 
+    var codexChats: [CodexChat] { snapshot?.codexChats ?? [] }
+
     /// Same two-press rule as `pressStop`, for an idle session; ends only the program, so its history is kept.
     func pressStopIdle(pid: Int, name: String) {
         guard pendingStop == pid else { pendingStop = pid; return }

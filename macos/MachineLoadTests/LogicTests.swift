@@ -226,3 +226,27 @@ private func busyMac(cpu: Double, system: Double, compressedGb: Double) -> Snaps
     let data = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../MachineLoad/demo.json"))
     #expect(SharedFile.decode(data)?.idleSessions == nil)
 }
+
+@Test func aiAppsAreListedAmongTheHoldersButNeverOfferedAStop() {
+    let ai = LoadSection(key: "ai", title: "AI apps", cpu: 0, groups: [
+        LoadGroup(key: "ai-Ollama", title: "Ollama", cpu: 0, procs: [proc(31, "ollama", memMb: 20_000)], containers: []),
+    ])
+    let base = busyMac(cpu: 90, system: 20, compressedGb: 25)
+    let snap = Snapshot(at: 1, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 90, cpuSystemPct: 20, gpuPct: nil, memFreePct: nil,
+                        compressedGb: 25, memTotalGb: 64, runnable: 1, sections: [ai] + base.sections, history: [])
+    let holders = diagnoseSystem(snap)?.holders ?? []
+    #expect(holders.first?.label == "ollama" && holders.first?.isStoppable == false)
+    #expect(!isStillStoppable(snap, pid: 31, label: "ollama"))
+    #expect(["sessions", "detached", "ai", "system"].map(isStoppableSection) == [true, true, false, false])
+}
+
+@Test func codexChatsComeFromTheSharedFileAndHeadTheTileWhenNothingIsIdle() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../MachineLoad/demo.json")
+    var file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    var raw = try #require(file["snapshot"] as? [String: Any])
+    #expect(SharedFile.decode(try JSONSerialization.data(withJSONObject: file))?.codexChats == nil)
+    raw["codexChats"] = [["id": "a", "name": "Recipe ideas", "idleSec": 172_800]]
+    file["snapshot"] = raw
+    #expect(SharedFile.decode(try JSONSerialization.data(withJSONObject: file))?.codexChats == [CodexChat(id: "a", name: "Recipe ideas", idleSec: 172_800)])
+    #expect(idleHeadline([], chats: 3) == "3 recent Codex chats")
+}

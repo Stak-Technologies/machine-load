@@ -45,8 +45,8 @@ struct PanelView: View {
                              isCollapsed: $store.isMetersCollapsed, isDiagnosisCollapsed: $store.isDiagnosisCollapsed) {
                         store.pressStop(pid: $0.pid, label: $0.label)
                     }
-                    if !store.idleSessions.isEmpty {
-                        IdleBox(idle: store.idleSessions, pendingStop: store.pendingStop, notice: store.idleNotice, isDemo: store.isDemo,
+                    if !store.idleSessions.isEmpty || !store.codexChats.isEmpty {
+                        IdleBox(idle: store.idleSessions, chats: store.codexChats, pendingStop: store.pendingStop, notice: store.idleNotice, isDemo: store.isDemo,
                                 isCollapsed: $store.isIdleCollapsed) {
                             store.pressStopIdle(pid: $0.pid, name: $0.name)
                         }

@@ -245,6 +245,14 @@ final class PanelUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["idle"].exists)
     }
 
+    func testCodexChatsAreListedWithWhenTheyWereLastUsedAndNoStop() throws {
+        try writeSnapshot { $0["idleSessions"] = []; $0["codexChats"] = [["id": "a", "name": "Recipe ideas", "idleSec": 2 * 86400]] }
+        launch(demo: false)
+        XCTAssertEqual(header("idleToggle").label, "1 recent Codex chats")
+        XCTAssertEqual(text("codexChat.a"), "Recipe ideas · last used 2 d 0 h ago")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stopIdle.'")).firstMatch.exists)
+    }
+
     private func writeSqueezedSnapshot() throws {
         try writeSnapshot { $0["cpuPct"] = 90; $0["cpuSystemPct"] = 20; $0["compressedGb"] = 25; $0["memTotalGb"] = 64 }
     }

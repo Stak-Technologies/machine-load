@@ -145,7 +145,7 @@ func diagnoseSystem(_ snap: Snapshot, ownPid: Int = Int(ProcessInfo.processInfo.
     let all = snap.sections.flatMap { section in
         section.groups.flatMap { group in
             group.procs.map { Holder(pid: $0.pid, label: $0.label, memMb: $0.memMb, session: group.title,
-                                     isStoppable: section.key != "system" && $0.pid != ownPid) }
+                                     isStoppable: isStoppableSection(section.key) && $0.pid != ownPid) }
         }
     }
     // Swift's sort is not stable, JavaScript's is; the original position breaks ties the same way.
@@ -164,7 +164,7 @@ func diagnoseSystem(_ snap: Snapshot, ownPid: Int = Int(ProcessInfo.processInfo.
 
 /// `stopProcess` in hooks/register.tsx: a program can be stopped only while it is still the one listed outside the system section.
 func isStillStoppable(_ snap: Snapshot, pid: Int, label: String) -> Bool {
-    snap.sections.contains { $0.key != "system" && $0.groups.contains { $0.procs.contains { $0.pid == pid && $0.label == label } } }
+    snap.sections.contains { isStoppableSection($0.key) && $0.groups.contains { $0.procs.contains { $0.pid == pid && $0.label == label } } }
 }
 
 // MARK: - Idle sessions (mod 0.1.28)
@@ -201,11 +201,17 @@ func formatIdle(_ sec: Double) -> String {
     return "\(Int(sec / 60)) min"
 }
 
-func idleHeadline(_ idle: [IdleSession]) -> String {
-    "\(idle.count) idle Claude sessions hold \(toFixed(idle.reduce(0) { $0 + $1.memMb } / 1024, 1)) GB"
+/// With no idle Claude session the tile is headed by the Codex chats it lists.
+func idleHeadline(_ idle: [IdleSession], chats: Int = 0) -> String {
+    idle.isEmpty
+        ? "\(chats) recent Codex chats"
+        : "\(idle.count) idle Claude sessions hold \(toFixed(idle.reduce(0) { $0 + $1.memMb } / 1024, 1)) GB"
 }
 
 /// The second press re-checks that the same session is still on the idle list.
 func isStillIdle(_ idle: [IdleSession], pid: Int, name: String) -> Bool {
     idle.contains { $0.pid == pid && $0.name == name }
 }
+
+/// Only programs a Claude session started are offered a Stop, never AI apps or the Mac's own.
+func isStoppableSection(_ key: String) -> Bool { key == "sessions" || key == "detached" }

@@ -54,6 +54,13 @@ struct IdleSession: Codable, Hashable {
     let memMb: Double
 }
 
+/// A recently used Codex chat; it has no program of its own (`CodexChat` in types/index.d.ts).
+struct CodexChat: Codable, Hashable {
+    let id: String
+    let name: String
+    let idleSec: Double
+}
+
 struct Snapshot: Codable, Hashable {
     let at: Double
     let load1: Double
@@ -73,6 +80,8 @@ struct Snapshot: Codable, Hashable {
     let history: [HistoryPoint]
     /// Absent in snapshots written before mod 0.1.28; the app then reads the session registry itself.
     var idleSessions: [IdleSession]? = nil
+    /// Newest first; absent in snapshots written before mod 0.1.31.
+    var codexChats: [CodexChat]? = nil
 }
 
 /// The mod's shared file is `{ snapshot, cpuSec }`; `cpuSec` is only for the sampler, so it is not decoded.
