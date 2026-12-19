@@ -132,8 +132,11 @@ final class PanelUITests: XCTestCase {
         XCTAssertTrue(header("diagnosisToggle").exists)
         XCTAssertTrue(app.descendants(matching: .any)["meters"].descendants(matching: .any)["diagnosis"].exists)
         header("metersToggle").click()
-        XCTAssertTrue(app.descendants(matching: .any)["metersAlert"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["diagnosisToggle"].exists)
+        let deadline = Date().addingTimeInterval(5)
+        while !isCollapsed("metersToggle") && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        XCTAssertTrue(isCollapsed("metersToggle"), "label=\(header("metersToggle").label) value=\(String(describing: header("metersToggle").value)) frame=\(header("metersToggle").frame)")
+        XCTAssertTrue(app.descendants(matching: .any)["metersAlert"].exists)
+        XCTAssertFalse(app.buttons["diagnosisToggle"].waitForExistence(timeout: 1))
     }
 
     func testNoDiagnosisBoxWhenProgramsAreTheBusyPart() {
