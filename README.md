@@ -12,7 +12,15 @@ An unofficial open-source utility from Stak Technologies. Not a supported produc
 
 ## What you get
 
-- **A load chip above the prompt.** It shows the load average with a coloured dot (calm, busy, overloaded) and opens the panel when clicked. When another mod already has a row there, the chip sits on the same line. On its own, the chip is a compact bar with a small load chart, processor, memory and graphics use, the session's cost and the last turn's cost. It also adds a small 30-minute load chart beside the [ponytail](https://github.com/DietrichGebert/ponytail) band when that band is expanded.
+- **A load bar above the prompt.** It shows, on one line:
+  - the load average with a coloured dot (calm, busy, overloaded); click it to open the panel
+  - a small chart of the last half hour
+  - processor, memory and graphics use
+  - the session's cost and the last turn's cost
+
+  When another mod already has a row there, the bar shrinks to the load chip and sits on the same line.
+  ![The load bar above the prompt: load 20.5, a half-hour chart, processor, memory and graphics use, and session cost](docs/screenshot-bar.png)
+
 - **A side panel** (`/load`) that explains the load number in plain English ("on average 34 tasks wanted the processor at once; your Mac has 10 cores"), with a 30-minute load chart and CPU, GPU and memory figures.
 - **A details table** with sortable columns (name, running time, CPU, memory). Rows stay sorted by the column you pick as values change. It has three collapsible sections:
   - **Claude sessions:** each session's processes and Docker containers.
@@ -31,7 +39,7 @@ In Claude Code, type:
 /plugin install machine-load --marketplace Stak-Technologies/machine-load
 ```
 
-Answer `y` to add the marketplace, then pick a scope. The chip appears above the prompt in new sessions, and `/load` opens the panel.
+Answer `y` to add the marketplace, then pick a scope. The bar appears above the prompt in new sessions, and `/load` opens the panel.
 
 ## Mac menu bar app
 
