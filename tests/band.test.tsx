@@ -46,3 +46,22 @@ for (const details of [true, false]) {
     await ui.unmount()
   })
 }
+
+test('alone above the prompt, the bar shows load, a plot and the dollars', async ($, on) => {
+  on('state.get', { plugin: 'machine-load' } as any, (_$, e) => ({
+    value: { value: (e as any).key === 'money' ? { total: 4.5, last: 0.25 } : (e as any).key === 'isDemo' ? false : { shape: 'snapshot-2', value: SNAP }, version: 1 },
+  }))
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
+    return <Box key="core" />
+  })
+  const ui = await $.ui.mount({ plugin: 'machine-load', surface: 'desktop', component: 'AbovePrompt', props: { ...BAND, hasSurvey: false } } as any)
+  expect((await ui.find({ type: 'Svg' } as any)) !== undefined).toBe(true)
+  const texts = JSON.stringify(await ui.findAll({ type: 'Text' } as any))
+  for (const figure of ['50%', '40%', '10%']) expect(texts).toContain(figure)
+  const icons = JSON.stringify(await ui.findAll({ type: 'Svg' } as any))
+  for (const label of ['Processor', 'Memory', 'Graphics']) expect(icons).toContain(`"alt":"${label}"`)
+  expect(texts).toContain('4.50')
+  expect(texts).toContain('0.25')
+  await ui.unmount()
+})

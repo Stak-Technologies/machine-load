@@ -16,59 +16,60 @@ private extension Tone {
     }
 }
 
-/// The mod's meter box (`meters()` in hooks/register.tsx): processor, memory and graphics with bars, or one line of
-/// figures when collapsed.
+/// The mod's This Mac tile (`meters()` in hooks/register.tsx): processor, memory and graphics with bars, or one line of
+/// figures when closed, with the memory diagnosis nested inside when there is one. A ⚠ shows at the right while it is closed.
 struct MeterBox: View {
     let snap: Snapshot
+    let diagnosis: Diagnosis?
+    let pendingStop: Int?
+    let notice: String?
+    let isDemo: Bool
     @Binding var isCollapsed: Bool
+    @Binding var isDiagnosisCollapsed: Bool
+    let onStop: (Holder) -> Void
     private static let barWidth: CGFloat = 110
 
     var body: some View {
         let rows = meters(snap)
         let worst = worstTone(rows)
-        Group {
-            if isCollapsed {
-                Button { isCollapsed = false } label: {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TileHeader(title: "This Mac", accessibilityTitle: isCollapsed ? rows.map { "\($0.label) \(pct($0.value))" }.joined(separator: ", ") : "This Mac",
+                           hint: "Shows or hides processor, memory and graphics in detail", id: "metersToggle", isCollapsed: $isCollapsed) {
                     HStack(spacing: 18) {
+                        Text(verbatim: "▸")
                         ForEach(rows, id: \.label) { meter in
                             HStack(spacing: 4) { Text(meter.label); figure(meter) }
                         }
-                        Spacer(minLength: 0)
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(rows.map { "\($0.label) \(pct($0.value))" }.joined(separator: ", "))
-                .accessibilityHint("Shows processor, memory and graphics in detail")
-                .accessibilityIdentifier("metersExpand")
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(rows, id: \.label) { meter in
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(meter.label).fontWeight(.medium)
-                                Text(verbatim: meter.note).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("meterNote.\(meter.label)")
-                            }
-                            Spacer(minLength: 8)
-                            figure(meter).accessibilityIdentifier("meter.\(meter.label)")
-                            bar(meter)
+                if diagnosis != nil {
+                    Text(verbatim: "⚠").fontWeight(.semibold).foregroundStyle(Tone.busy.color).accessibilityLabel("Memory is under pressure")
+                        .accessibilityIdentifier("metersAlert")
+                }
+            }
+            if !isCollapsed {
+                ForEach(rows, id: \.label) { meter in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(meter.label).fontWeight(.medium)
+                            Text(verbatim: meter.note).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .accessibilityIdentifier("meterNote.\(meter.label)")
                         }
-                    }
-                    HStack {
-                        Text(verbatim: "\(snap.cores) cores, \(snap.runnable) programs running right now")
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary).accessibilityIdentifier("meterFooter")
                         Spacer(minLength: 8)
-                        Button("Collapse") { isCollapsed = true }
-                            .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("metersCollapse")
+                        figure(meter).accessibilityIdentifier("meter.\(meter.label)")
+                        bar(meter)
                     }
+                }
+                Text(verbatim: "\(snap.cores) cores, \(snap.runnable) programs running right now")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary).accessibilityIdentifier("meterFooter")
+                if let diagnosis {
+                    DiagnosisSection(diagnosis: diagnosis, pendingStop: pendingStop, notice: notice, isDemo: isDemo,
+                                     isCollapsed: $isDiagnosisCollapsed, onStop: onStop)
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(worst?.color ?? Color(nsColor: .separatorColor)))
+        .tile(border: worst?.color)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meters")
     }

@@ -1,4 +1,4 @@
-import type { ContainerRow, Group, ProcRow, Section, Snapshot } from '../types'
+import type { CodexChat, ContainerRow, Group, IdleSession, ProcRow, Section, Snapshot } from '../types'
 
 export type PsRow = {
   pid: number
@@ -14,6 +14,9 @@ export type SessionInfo = {
   name: string
   cwd: string
   procStart: string
+  /** 'idle' or 'busy', and when that last changed (ms); absent in old registry files. */
+  status?: string
+  statusAt?: number
 }
 
 export type RawInput = {
@@ -23,6 +26,8 @@ export type RawInput = {
   gpu: string
   memory: string
   cpuBusy?: string
+  vmStat?: string
+  codexIndex?: string
   prevCpuSec: Record<string, number>
   prevAt: number | null
   sessions: SessionInfo[]
@@ -43,6 +48,42 @@ export type DockerInput = {
 
 const HISTORY_MS = 30 * 60 * 1000
 const MAX_HOPS = 64
+
+export const IDLE_AFTER_SEC = 30 * 60
+
+export function idleSessions(sessions: SessionInfo[], rows: PsRow[], nowMs: number): IdleSession[] {
+  const rss = new Map(rows.map(r => [r.pid, r.rssKb]))
+  return sessions
+    .flatMap(s => {
+      const idleSec = s.status === 'idle' && s.statusAt ? Math.round((nowMs - s.statusAt) / 1000) : 0
+      return idleSec >= IDLE_AFTER_SEC ? [{ pid: s.pid, name: s.name || basename(s.cwd), folder: basename(s.cwd), idleSec, memMb: Math.round((rss.get(s.pid) ?? 0) / 1024) }] : []
+    })
+    .sort((a, b) => b.idleSec - a.idleSec)
+}
+
+const AI_APPS: [RegExp, string][] = [
+  [/\/ChatGPT( Classic)?\.app\//, 'ChatGPT'],
+  [/\/Codex\.app\/|(^|\/)codex$/, 'Codex'],
+  [/\/Cursor\.app\//, 'Cursor'],
+  [/\/Ollama\.app\/|(^|\/)ollama$/, 'Ollama'],
+]
+export const aiAppOf = (comm: string) => AI_APPS.find(([pattern]) => pattern.test(comm))?.[1] ?? null
+
+const CODEX_RECENT_SEC = 30 * 86400
+const CODEX_SHOWN = 5
+
+// Codex appends a line each time a chat changes, so the last line for an id is the current one.
+export function codexChats(index: string, nowMs: number): CodexChat[] {
+  const byId = new Map<string, CodexChat>()
+  for (const line of index.split('\n')) {
+    try {
+      const row = JSON.parse(line)
+      const idleSec = Math.round((nowMs - Date.parse(row.updated_at)) / 1000)
+      if (typeof row.id === 'string' && !Number.isNaN(idleSec)) byId.set(row.id, { id: row.id, name: row.thread_name || 'Untitled chat', idleSec })
+    } catch {}
+  }
+  return [...byId.values()].filter(c => c.idleSec <= CODEX_RECENT_SEC).sort((a, b) => a.idleSec - b.idleSec).slice(0, CODEX_SHOWN)
+}
 
 export function parseCpuTime(text: string): number {
   const [first = '', second] = text.split('-')
@@ -87,11 +128,18 @@ export function isUsableSample(ps: string, loadavg: string): boolean {
   return parseLoad(loadavg).loads.length === 3 && parsePs(ps).length > 0
 }
 
-export function parseLoad(stdout: string): { loads: number[]; cores: number } {
-  const [loadLine = '', coreLine = ''] = stdout.trim().split('\n')
+export function parseLoad(stdout: string): { loads: number[]; cores: number; memBytes: number | null } {
+  const [loadLine = '', coreLine = '', memLine = ''] = stdout.trim().split('\n')
   const loads = (loadLine.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
 
-  return { loads, cores: Number(coreLine) || 1 }
+  return { loads, cores: Number(coreLine) || 1, memBytes: Number(memLine) || null }
+}
+
+// `vm_stat`: the compressor's own footprint, the memory macOS spends system CPU squeezing.
+export function parseCompressedGb(vmStat: string): number | null {
+  const pageSize = Number(vmStat.match(/page size of (\d+) bytes/)?.[1])
+  const pages = Number(vmStat.match(/Pages occupied by compressor:\s+(\d+)/)?.[1])
+  return pageSize > 0 && pages >= 0 && Number.isFinite(pages) ? (pages * pageSize) / 1024 ** 3 : null
 }
 
 // `iostat -n 0 -c 2 -w 1`: the first row is since boot, the last is the past second for the whole Mac,
@@ -166,6 +214,9 @@ export function liveSessions(sessions: SessionInfo[], lstartByPid: Record<number
   return sessions.filter(s => squash(lstartByPid[s.pid] ?? '') === squash(s.procStart) && s.procStart !== '')
 }
 
+// This mod runs inside a live session, so reading none means the read timed out, and publishing it would drop every session from the table.
+export const isSessionReadFailed = (sessions: SessionInfo[], lstartByPid: Record<number, string>) => sessions.length === 0 || Object.keys(lstartByPid).length === 0
+
 export function owningSession(pid: number, parentOf: Map<number, number>, sessionPids: Set<number>) {
   const seen = new Set<number>()
   let current = pid
@@ -176,6 +227,17 @@ export function owningSession(pid: number, parentOf: Map<number, number>, sessio
   }
 
   return null
+}
+
+// From `ps -E`, whose lines carry each process's environment. Inside tmux CLAUDE_PID names whoever started the tmux server, so it is dropped.
+export function claudePids(envs: string) {
+  const byPid: Record<number, number> = {}
+  for (const line of envs.split('\n')) {
+    const m = line.trim().match(/^(\d+)\s.*\bCLAUDE_PID=(\d+)\b/)
+    if (m && !/\sTMUX=/.test(line)) byPid[Number(m[1])] = Number(m[2])
+  }
+
+  return byPid
 }
 
 export const ageOf = (text: string) => (/^[\d:.-]+$/.test(text.trim()) ? parseCpuTime(text.trim()) : null)
@@ -260,7 +322,7 @@ export function parseContainers(docker: DockerInput, at: number) {
 
 export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snapshot; cpuSec: Record<string, number> } {
   const rows = parsePs(input.ps)
-  const { loads, cores } = parseLoad(input.loadavg)
+  const { loads, cores, memBytes } = parseLoad(input.loadavg)
   const dtSec = input.prevAt === null ? 0 : (input.at - input.prevAt) / 1000
   const cpuSec: Record<string, number> = {}
   for (const row of rows) cpuSec[row.pid] = row.cpuSec
@@ -273,11 +335,14 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
 
   const scored = rows.map(row => ({ row, cpu: cpuOf(row) }))
   const totalCpu = scored.reduce((sum, s) => sum + s.cpu, 0)
-  const top = scored.filter(s => s.cpu >= 0.5).sort((a, b) => b.cpu - a.cpu).slice(0, topCount)
+  const busiest = scored.filter(s => s.cpu >= 0.5).sort((a, b) => b.cpu - a.cpu).slice(0, topCount)
+  // An AI app is listed even when quiet, so its group's memory total is the whole app.
+  const top = [...busiest, ...scored.filter(s => aiAppOf(s.row.comm) && !busiest.includes(s))]
 
   const parentOf = new Map(rows.map(r => [r.pid, r.ppid]))
   const sessionByPid = new Map(input.sessions.map(s => [s.pid, s]))
   const sessionPids = new Set(sessionByPid.keys())
+  const tmuxPids = new Set(rows.filter(r => /^tmux/.test(basename(r.comm))).map(r => r.pid))
   const groups = new Map<string, Group & { section: Section['key'] }>()
   const groupFor = (section: Section['key'], key: string, title: string) => {
     const group = groups.get(key) ?? { section, key, title, cpu: 0, procs: [], containers: [] }
@@ -288,9 +353,12 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
   const ownerOf = (pid: number) => {
     const cwd = input.cwdByPid[pid] ?? null
     // A job whose shell was let go of is re-parented to launchd, but it still carries the CLAUDE_PID it was started under.
-    const owner = owningSession(pid, parentOf, sessionPids) ?? input.claudePidByPid[pid] ?? null
+    const inherited = owningSession(pid, parentOf, tmuxPids) === null ? input.claudePidByPid[pid] : undefined
+    const owner = owningSession(pid, parentOf, sessionPids) ?? inherited ?? null
     const session = owner !== null ? sessionByPid.get(owner) : undefined
     if (session) return { section: 'sessions' as const, key: `s${session.pid}`, title: session.name || basename(session.cwd) }
+    const app = aiAppOf(rows.find(r => r.pid === pid)?.comm ?? '')
+    if (app) return { section: 'ai' as const, key: `ai-${app}`, title: app }
     return ownerByFolder(cwd)
   }
   const ownerByFolder = (cwd: string | null) => {
@@ -350,10 +418,11 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
 
   const titles: Record<Section['key'], string> = {
     sessions: 'Claude sessions',
+    ai: 'AI apps',
     detached: 'Detached jobs (their session ended or let go of them)',
     system: 'Mac apps and system',
   }
-  const sections: Section[] = (['sessions', 'detached', 'system'] as const)
+  const sections: Section[] = (['sessions', 'ai', 'detached', 'system'] as const)
     .map(key => {
       const inside = [...groups.values()].filter(g => g.section === key).map(({ section: _, ...g }) => g)
       return { key, title: titles[key], cpu: inside.reduce((sum, g) => sum + g.cpu, 0), groups: inside }
@@ -378,7 +447,11 @@ export function buildSnapshot(input: RawInput, topCount = 30): { snapshot: Snaps
       cpuSystemPct: dtSec > 0 && busy ? busy.system : null,
       gpuPct: gpu ? Number(gpu[1]) : null,
       memFreePct: mem ? Number(mem[1]) : null,
+      compressedGb: parseCompressedGb(input.vmStat ?? ''),
+      memTotalGb: memBytes ? memBytes / 1024 ** 3 : null,
       runnable: rows.filter(r => r.isRunnable).length,
+      idleSessions: idleSessions(input.sessions, rows, input.at),
+      codexChats: codexChats(input.codexIndex ?? '', input.at),
       sections,
       history,
     },
@@ -407,17 +480,6 @@ export function matches(query: string, ...texts: (string | null)[]): boolean {
   return words.length === 0 || words.every(word => hay.includes(word)) || hay.includes(words.join(''))
 }
 
-// Rows keep the place they had so the list stays still between samples; a resort (header click) re-sorts all.
-export function arrange<T>(previous: string[] | undefined, items: T[], keyOf: (item: T) => string, compare: (a: T, b: T) => number, isResort: boolean): T[] {
-  const sorted = [...items].sort(compare)
-  if (isResort || !previous) return sorted
-  const place = new Map(previous.map((key, i) => [key, i]))
-  const kept = items.filter(item => place.has(keyOf(item))).sort((a, b) => place.get(keyOf(a))! - place.get(keyOf(b))!)
-  const added = sorted.filter(item => !place.has(keyOf(item)))
-
-  return [...kept, ...added]
-}
-
 export function verdict(load: number, cores: number): { word: string; tone: Tone } {
   const ratio = load / cores
   if (ratio < 0.7) return { word: 'Calm', tone: 'success' }
@@ -436,4 +498,33 @@ export function slowdown(load: number, cores: number): { headline: string; examp
   const percent = Math.round((factor - 1) * 100)
 
   return { headline: `${percent.toLocaleString('en-US')}% slower`, example: `(a 5-min job takes ${Math.round(5 * factor)} min)` }
+}
+
+export type Holder = { pid: number; label: string; memMb: number; session: string; isStoppable: boolean }
+export type Diagnosis = { cause: 'memory' | 'other'; headline: string; detail: string; holders: Holder[] }
+
+// Shown when macOS itself is what keeps the CPU busy, or when memory is compressed heavily enough to cause that.
+export function diagnoseSystem(snap: Snapshot): Diagnosis | null {
+  const system = snap.cpuSystemPct
+  const isSystemBusy = system != null && snap.cpuPct !== null && system >= 35 && system > snap.cpuPct - system
+  const isSqueezed = snap.compressedGb != null && !!snap.memTotalGb && snap.compressedGb / snap.memTotalGb >= 0.2
+  if (!isSystemBusy && !isSqueezed) return null
+  const holders = snap.sections
+    .flatMap(section => section.groups.flatMap(g => g.procs.map(p => ({ pid: p.pid, label: p.label, memMb: p.memMb, session: g.title, isStoppable: section.key === 'sessions' || section.key === 'detached' }))))
+    .sort((a, b) => b.memMb - a.memMb)
+    .slice(0, 3)
+  if (isSqueezed) {
+    return {
+      cause: 'memory',
+      headline: isSystemBusy ? 'macOS is busy squeezing memory' : 'Memory is heavily compressed',
+      detail: `${snap.compressedGb!.toFixed(0)} GB of ${snap.memTotalGb!.toFixed(0)} GB is compressed. Compressing and swapping count as system CPU. It eases only when the biggest holders below quit.`,
+      holders,
+    }
+  }
+  return {
+    cause: 'other',
+    headline: 'macOS itself is busy, and memory is not the cause',
+    detail: 'Likely disk work (Spotlight indexing, backups) or many short programs starting. No single program is charged for it.',
+    holders,
+  }
 }

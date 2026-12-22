@@ -41,7 +41,16 @@ struct PanelView: View {
 
             if let snap = store.snapshot {
                 Group {
-                    MeterBox(snap: snap, isCollapsed: $store.isMetersCollapsed)
+                    MeterBox(snap: snap, diagnosis: diagnoseSystem(snap), pendingStop: store.pendingStop, notice: store.stopNotice, isDemo: store.isDemo,
+                             isCollapsed: $store.isMetersCollapsed, isDiagnosisCollapsed: $store.isDiagnosisCollapsed) {
+                        store.pressStop(pid: $0.pid, label: $0.label)
+                    }
+                    if !store.idleSessions.isEmpty || !store.codexChats.isEmpty {
+                        IdleBox(idle: store.idleSessions, chats: store.codexChats, pendingStop: store.pendingStop, notice: store.idleNotice, isDemo: store.isDemo,
+                                isCollapsed: $store.isIdleCollapsed) {
+                            store.pressStopIdle(pid: $0.pid, name: $0.name)
+                        }
+                    }
                     if snap.history.count > 1 { ChartView(snap: snap) }
                     if let stale = store.staleSeconds {
                         Text(verbatim: "Table last measured \(formatAge(stale)) ago. It updates while a Claude Code session with the machine-load mod is open.")

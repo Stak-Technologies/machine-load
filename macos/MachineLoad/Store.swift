@@ -32,6 +32,18 @@ final class Store {
     var isMetersCollapsed: Bool {
         didSet { defaults?.set(isMetersCollapsed, forKey: "isMetersCollapsed") }
     }
+    var isDiagnosisCollapsed: Bool {
+        didSet { defaults?.set(isDiagnosisCollapsed, forKey: "isDiagnosisCollapsed") }
+    }
+    var isIdleCollapsed: Bool {
+        didSet { defaults?.set(isIdleCollapsed, forKey: "isIdleCollapsed") }
+    }
+    /// From the session registry, used only when the shared snapshot has no `idleSessions` of its own.
+    private(set) var registryIdle: [IdleSession] = []
+    var idleNotice: String?
+    /// The program whose Stop button was pressed once; a second press on the same one ends it.
+    var pendingStop: Int?
+    var stopNotice: String?
     var isDetailsOpen = false
     var view = ViewState()
 
@@ -43,6 +55,8 @@ final class Store {
     init(defaults: UserDefaults? = Store.testDir == nil ? .standard : nil) {
         self.defaults = defaults
         isMetersCollapsed = (defaults ?? .standard).bool(forKey: "isMetersCollapsed")
+        isDiagnosisCollapsed = (defaults ?? .standard).bool(forKey: "isDiagnosisCollapsed")
+        isIdleCollapsed = (defaults ?? .standard).bool(forKey: "isIdleCollapsed")
         refresh()
         schedule()
     }
@@ -64,6 +78,33 @@ final class Store {
         var loads = [Double](repeating: 0, count: 3)
         if getloadavg(&loads, 3) == 3 { live = (loads[0], loads[1], loads[2]) }
         if let data = try? Data(contentsOf: Self.fileURL), let snap = SharedFile.decode(data) { file = snap }
+        registryIdle = !isDemo && file?.idleSessions == nil ? Registry.idle(nowMs: now.timeIntervalSince1970 * 1000) : []
+    }
+
+    /// First press arms the button, a second press on the same program sends it SIGTERM (never SIGKILL), and only while it is
+    /// still listed outside the system section. Demo programs are made up, so their pids are never signalled.
+    func pressStop(pid: Int, label: String) {
+        guard pendingStop == pid else { pendingStop = pid; return }
+        pendingStop = nil
+        guard !isDemo, pid > 1, let snap = snapshot, isStillStoppable(snap, pid: pid, label: label) else { return }
+        stopNotice = kill(pid_t(pid), SIGTERM) == 0
+            ? "Asked \(label) to stop. The load meter updates on the next sample."
+            : "Could not stop \(label)."
+    }
+
+    /// The snapshot's own list when the mod wrote one, else what the session registry says. Demo mode lists none.
+    var idleSessions: [IdleSession] { isDemo ? (Demo.snapshot.idleSessions ?? []) : (file?.idleSessions ?? registryIdle) }
+
+    var codexChats: [CodexChat] { snapshot?.codexChats ?? [] }
+
+    /// Same two-press rule as `pressStop`, for an idle session; ends only the program, so its history is kept.
+    func pressStopIdle(pid: Int, name: String) {
+        guard pendingStop == pid else { pendingStop = pid; return }
+        pendingStop = nil
+        guard !isDemo, pid > 1, isStillIdle(idleSessions, pid: pid, name: name) else { return }
+        idleNotice = kill(pid_t(pid), SIGTERM) == 0
+            ? "Asked \"\(name)\" to stop. Its history is kept; send it a message to pick it up again."
+            : "Could not stop \"\(name)\"."
     }
 
     /// What the table, chart and detail line show.

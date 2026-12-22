@@ -17,9 +17,13 @@
 		8E01FF6FA8284A257FAB7B97 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D40A10DAEC921A54E0F75D /* Model.swift */; };
 		9465FFC534FBA86699447B6E /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9773A7FC564493DB2B1E0D1 /* Store.swift */; };
 		95C94DF53BCF0F19B67D70D1 /* LogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E87EB3C4C9959A64BAB4C4 /* LogicTests.swift */; };
+		A5B462470144B5175F587967 /* TileStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8ED5C76EA1D662D2A5D1445 /* TileStyle.swift */; };
 		B230E4889963E6A3D443552D /* Lines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C1B244CF8E91AF0B7668076 /* Lines.swift */; };
 		B7F557B279D06A69DD66C96C /* Logic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 596863CA53F068389795EEA8 /* Logic.swift */; };
+		C89FEB310675948C507375E4 /* IdleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2607C0425C1FCF1A7D77BDC /* IdleView.swift */; };
 		C982B0F58BECA90BFF0120E3 /* MachineLoadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */; };
+		D2ED99E1B93AD349E0C2288A /* Registry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C65CE717B730679A335DEEB /* Registry.swift */; };
+		D6CE7ECB866DDC9B90A0451F /* DiagnosisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C8B01FE64130955DE357B51 /* DiagnosisView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -41,7 +45,9 @@
 
 /* Begin PBXFileReference section */
 		2C06F60395024791E880F435 /* ChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartView.swift; sourceTree = "<group>"; };
+		3C65CE717B730679A335DEEB /* Registry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Registry.swift; sourceTree = "<group>"; };
 		472848AF18D781E693A5182C /* MachineLoadUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MachineLoadUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C8B01FE64130955DE357B51 /* DiagnosisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosisView.swift; sourceTree = "<group>"; };
 		596863CA53F068389795EEA8 /* Logic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic.swift; sourceTree = "<group>"; };
 		66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineLoadApp.swift; sourceTree = "<group>"; };
 		6C1B244CF8E91AF0B7668076 /* Lines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lines.swift; sourceTree = "<group>"; };
@@ -54,7 +60,9 @@
 		C1D40A10DAEC921A54E0F75D /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
 		C2CE4C96C4922E16420DC5E2 /* PanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelView.swift; sourceTree = "<group>"; };
 		C956F4A15B215ADB78AC2381 /* MachineLoadTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MachineLoadTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E2607C0425C1FCF1A7D77BDC /* IdleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleView.swift; sourceTree = "<group>"; };
 		E9BBC0C1A9F41CC09FA1A401 /* LinesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinesTests.swift; sourceTree = "<group>"; };
+		F8ED5C76EA1D662D2A5D1445 /* TileStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileStyle.swift; sourceTree = "<group>"; };
 		FB92410B10F3B66626C1CA81 /* TableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -91,14 +99,18 @@
 			children = (
 				2C06F60395024791E880F435 /* ChartView.swift */,
 				B39D8980A47FBAAF94A1E43F /* demo.json */,
+				4C8B01FE64130955DE357B51 /* DiagnosisView.swift */,
+				E2607C0425C1FCF1A7D77BDC /* IdleView.swift */,
 				6C1B244CF8E91AF0B7668076 /* Lines.swift */,
 				596863CA53F068389795EEA8 /* Logic.swift */,
 				66ADF04BBE010B6CBFD8D430 /* MachineLoadApp.swift */,
 				8BCDFAEA04581A4A0A62E554 /* MeterView.swift */,
 				C1D40A10DAEC921A54E0F75D /* Model.swift */,
 				C2CE4C96C4922E16420DC5E2 /* PanelView.swift */,
+				3C65CE717B730679A335DEEB /* Registry.swift */,
 				A9773A7FC564493DB2B1E0D1 /* Store.swift */,
 				FB92410B10F3B66626C1CA81 /* TableView.swift */,
+				F8ED5C76EA1D662D2A5D1445 /* TileStyle.swift */,
 			);
 			path = MachineLoad;
 			sourceTree = "<group>";
@@ -249,14 +261,18 @@
 			buildActionMask = 2147483647;
 			files = (
 				45D2BEEEF8AD613AA5F565C3 /* ChartView.swift in Sources */,
+				D6CE7ECB866DDC9B90A0451F /* DiagnosisView.swift in Sources */,
+				C89FEB310675948C507375E4 /* IdleView.swift in Sources */,
 				B230E4889963E6A3D443552D /* Lines.swift in Sources */,
 				B7F557B279D06A69DD66C96C /* Logic.swift in Sources */,
 				C982B0F58BECA90BFF0120E3 /* MachineLoadApp.swift in Sources */,
 				17D690924FD89DC599F128FD /* MeterView.swift in Sources */,
 				8E01FF6FA8284A257FAB7B97 /* Model.swift in Sources */,
 				01F55F989175F683D8F12334 /* PanelView.swift in Sources */,
+				D2ED99E1B93AD349E0C2288A /* Registry.swift in Sources */,
 				9465FFC534FBA86699447B6E /* Store.swift in Sources */,
 				6B16BD9D26195E0CD70F14AB /* TableView.swift in Sources */,
+				A5B462470144B5175F587967 /* TileStyle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -11,7 +11,7 @@ private let gate = ContainerRow(key: "c1", label: "CI gate (acme-backend)", bran
                                 cpu: 150, memMb: 2048, ageSec: 3600, owner: "Billing API", folder: "acme-backend-billing")
 
 private let snap = Snapshot(
-    at: 1, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, cpuSystemPct: nil, gpuPct: 10, memFreePct: 60, runnable: 20,
+    at: 1, load1: 18.4, load5: 10, load15: 8, cores: 10, cpuPct: 50, cpuSystemPct: nil, gpuPct: 10, memFreePct: 60, compressedGb: nil, memTotalGb: nil, runnable: 20,
     sections: [
         LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
             LoadGroup(key: "s1", title: "Billing API", cpu: 60, procs: [row("p1", "Jest test worker", 60)], containers: [gate]),
@@ -71,19 +71,20 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     #expect(Set(ids).count == ids.count)
 }
 
-@Test func rowsHoldStillUntilAHeaderPress() {
+@Test func rowsStayCpuSortedWhenValuesChangeAndRowsAreNew() {
     let builder = LineBuilder()
-    var view = ViewState()
-    _ = builder.build(snap, view)
-    let swapped = Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, cpuSystemPct: nil, gpuPct: nil, memFreePct: nil, runnable: 1,
-                           sections: [LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
-                               LoadGroup(key: "s1", title: "Billing API", cpu: 5, procs: [], containers: []),
-                               LoadGroup(key: "s2", title: "Mobile release", cpu: 80, procs: [], containers: []),
-                           ])], history: [])
-    #expect(names(builder.build(swapped, view)).prefix(3) == ["Claude sessions (2)", "Billing API", "Mobile release"])
-    view.pressHeader(.cpu)
-    view.pressHeader(.cpu)
-    #expect(names(builder.build(swapped, view)).prefix(3) == ["Claude sessions (2)", "Mobile release", "Billing API"])
+    let view = ViewState()
+    func sessions(_ a: Double, _ b: Double, _ extra: [LoadGroup] = []) -> Snapshot {
+        Snapshot(at: 2, load1: 1, load5: 1, load15: 1, cores: 10, cpuPct: 1, cpuSystemPct: nil, gpuPct: nil, memFreePct: nil, compressedGb: nil, memTotalGb: nil, runnable: 1,
+                 sections: [LoadSection(key: "sessions", title: "Claude sessions", cpu: 90, groups: [
+                     LoadGroup(key: "s1", title: "Billing API", cpu: a, procs: [], containers: []),
+                     LoadGroup(key: "s2", title: "Mobile release", cpu: b, procs: [], containers: []),
+                 ] + extra)], history: [])
+    }
+    #expect(names(builder.build(sessions(5, 80), view)).prefix(3) == ["Claude sessions (2)", "Mobile release", "Billing API"])
+    #expect(names(builder.build(sessions(90, 80), view)).prefix(3) == ["Claude sessions (2)", "Billing API", "Mobile release"])
+    let added = LoadGroup(key: "s3", title: "New one", cpu: 95, procs: [], containers: [])
+    #expect(names(builder.build(sessions(90, 80, [added]), view)).prefix(4) == ["Claude sessions (3)", "New one", "Billing API", "Mobile release"])
 }
 
 @Test func headerPressDirections() {
@@ -113,5 +114,15 @@ private func names(_ lines: [Line]) -> [String] { lines.map(\.name) }
     Store(defaults: defaults).isMetersCollapsed = true
     #expect(Store(defaults: defaults).isMetersCollapsed)
     Store(defaults: defaults).isMetersCollapsed = false
+    #expect(!Store(defaults: defaults).isMetersCollapsed)
+}
+
+@MainActor @Test func diagnosisCollapsedIsRememberedAcrossLaunches() throws {
+    let name = "machine-load-unit-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(!Store(defaults: defaults).isDiagnosisCollapsed)
+    Store(defaults: defaults).isDiagnosisCollapsed = true
+    #expect(Store(defaults: defaults).isDiagnosisCollapsed)
     #expect(!Store(defaults: defaults).isMetersCollapsed)
 }

@@ -88,14 +88,9 @@ private func groupMetric(_ g: LoadGroup) -> Metric {
     )
 }
 
-/// Keeps each list's row order between samples, like the module-level `orders` map in details.tsx.
+/// Every list is sorted fresh on each build, so rows stay in order when values change, rows are new, or a group opens later.
 final class LineBuilder {
-    private var orders: [String: [String]] = [:]
-    private var seenResorts = -1
-
     func build(_ snap: Snapshot, _ view: ViewState) -> [Line] {
-        let isResort = view.resorts != seenResorts
-        seenResorts = view.resorts
         let query = view.query.trimmingCharacters(in: .whitespacesAndNewlines)
         let isSearching = !query.isEmpty
         let sign: Double = view.isDescending ? -1 : 1
@@ -108,10 +103,8 @@ final class LineBuilder {
             case .mem: return sign * (x.mem - y.mem)
             }
         }
-        func ordered<T>(_ parent: String, _ items: [T], _ keyOf: (T) -> String, _ metric: (T) -> Metric) -> [T] {
-            let result = arrange(orders[parent], items, keyOf: keyOf, compare: { compare(metric($0), metric($1)) }, isResort: isResort)
-            orders[parent] = result.map(keyOf)
-            return result
+        func ordered<T>(_ items: [T], _ metric: (T) -> Metric) -> [T] {
+            jsSorted(items) { compare(metric($0), metric($1)) }
         }
         func isOpen(_ key: String) -> Bool { isSearching || view.isShown(key) }
         let isExpanded = isOpen
@@ -133,7 +126,7 @@ final class LineBuilder {
                 !isSearching || groupHit || matches(query, $0.label, $0.folder) || $0.containers.contains(where: containerHit)
             }
             let containers = group.containers.filter { !isSearching || groupHit || containerHit($0) }
-            for proc in ordered("\(group.key)/p", procs, \.key, procMetric) {
+            for proc in ordered(procs, procMetric) {
                 let hasContainers = !proc.containers.isEmpty
                 lines.append(Line(
                     id: proc.key, depth: depth, name: proc.label, sub: proc.folder,
@@ -142,12 +135,12 @@ final class LineBuilder {
                 ))
                 if hasContainers && isExpanded(proc.key) {
                     let shown = proc.containers.filter { !isSearching || matches(query, proc.label) || containerHit($0) }
-                    for c in ordered("\(proc.key)/c", shown, \.key, containerMetric) {
+                    for c in ordered(shown, containerMetric) {
                         lines.append(containerLine(c, parent: proc.key, depth: depth + 1, showOwner: true))
                     }
                 }
             }
-            for c in ordered("\(group.key)/c", containers, \.key, containerMetric) {
+            for c in ordered(containers, containerMetric) {
                 lines.append(containerLine(c, parent: group.key, depth: depth, showOwner: false))
             }
         }
@@ -168,7 +161,7 @@ final class LineBuilder {
             ))
             if !sectionOpen { continue }
             let isFlat = section.key == "system"
-            for group in ordered(section.key, groups, \.key, groupMetric) {
+            for group in ordered(groups, groupMetric) {
                 if isFlat {
                     addGroup(group, depth: 1)
                     continue

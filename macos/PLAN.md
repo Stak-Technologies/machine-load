@@ -23,7 +23,7 @@ macos/
   MachineLoad/
     MachineLoadApp.swift          MenuBarExtra (.window style) + a Window scene for "keep open"
     Model.swift                   Codable copy of types/index.d.ts (Snapshot, Section, Group, ProcRow, ContainerRow)
-    Logic.swift                   ports of verdict, explain, formatAge, formatLoad, formatMem, matches, arrange
+    Logic.swift                   ports of verdict, explain, formatAge, formatLoad, formatMem, matches
     Lines.swift                   port of details.tsx's row building (sections → flat indented rows)
     Store.swift                   reads the shared file every 5 s, staleness, demo switch, view state
     PanelView.swift, TableView.swift, ChartView.swift
@@ -48,7 +48,7 @@ No changes to `hooks/`, `types/`, `.claude-plugin/` or `tests/`.
 | "What is using it?" / "Hide details" | button in panel | Opening resets sort to CPU ↓ and clears search (`openSorted`). |
 | "Measuring per-program use…" when `cpuPct` is null | same text | |
 | Table: Name / Running / CPU / Memory, click to sort | SwiftUI `Table` with a `sortOrder` binding | First click on a number column sorts ↓, on Name ↑; clicking again flips. |
-| Stable row order between refreshes (`arrange()`) | `Logic.arrange` | Rows re-sort only on a header click; new rows go to the end. |
+| Rows sorted on every redraw | `jsSorted` in `Lines.swift` | No stored order (mod v0.1.27). |
 | Sections: Claude sessions / Detached jobs / Mac apps and system | flat indented rows, `▸ ▾` toggles | System collapsed by default; "Jobs in …" titles for detached groups. |
 | Expand all / Collapse all | toolbar button | Same rule for "all open" as the mod. |
 | Search (case, spaces, dashes ignored) | `Logic.matches` | Searching opens everything, like the mod. "Nothing running matches …" when empty. |
@@ -81,7 +81,7 @@ by-eye scrub would miss in a public repo.
   ages at 59 s / 60 s / 1 h / 1 day), and 7.25 → "7.3" (JavaScript rounds that half up, Swift's `%.1f` does not, so
   rounding is explicit).
 - `matches`: `billing api` finds `billing-api-worktree`; empty query matches everything; all words must hit.
-- `arrange`: keeps previous order, appends new rows, full re-sort on a header click.
+- Rows are sorted fresh on every build; no stored order.
 - Row building: demo snapshot gives the expected rows for default view, collapsed system, search, expand all.
 - Decoding: the demo JSON decodes; a file with the old shape (no `sections` array) is treated as "no data", like the
   mod. `cpuSec` (about 1,000 entries, sampler-only) is not decoded.
