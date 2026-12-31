@@ -79,6 +79,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean; isDiagnosisCollapsed: boolean; isIdleCollapsed: boolean; pendingStop: number | null; money: Money | null }
+    'machine-load': { snapshot: Shaped<Snapshot | null>; isDetailsOpen: boolean; isDemo: boolean; view: View; refreshSeconds: number; isMetersCollapsed: boolean; isDiagnosisCollapsed: boolean; isIdleCollapsed: boolean; pendingStop: number | null; checkedPids: number[]; isBulkStopPending: boolean; range: { isOn: boolean; anchor: number | null }; money: Money | null }
   }
 }
