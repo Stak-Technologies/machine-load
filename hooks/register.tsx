@@ -20,6 +20,11 @@ const isDetailsOpen = atom({ plugin: 'machine-load', key: 'isDetailsOpen' } as c
 const refreshSeconds = atom({ plugin: 'machine-load', key: 'refreshSeconds' } as const, DEFAULT_REFRESH_SECONDS)
 // The process the person pressed Stop on once; a second press on the same one ends it.
 const pendingStop = atom({ plugin: 'machine-load', key: 'pendingStop' } as const, null as number | null)
+// Idle sessions ticked for a bulk stop; like a single Stop, the bulk one takes a second press.
+const checkedPids = atom({ plugin: 'machine-load', key: 'checkedPids' } as const, [] as number[])
+const isBulkStopPending = atom({ plugin: 'machine-load', key: 'isBulkStopPending' } as const, false)
+// A button press carries no Shift key, so a range is picked with a toggle and two ticks.
+const range = atom({ plugin: 'machine-load', key: 'range' } as const, { isOn: false, anchor: null as number | null })
 const isMetersCollapsed = atom({ plugin: 'machine-load', key: 'isMetersCollapsed' } as const, false)
 // $.store outlives the session, so the meter box opens the way the person last left it.
 const METERS_COLLAPSED_KEY = 'isMetersCollapsed'
@@ -46,6 +51,11 @@ async function run($: Engine, argv: string[]) {
   }
 }
 
+// Ticks outnumber samples; an unchanged sample is not written back, to spare a redraw.
+async function publish($: Engine, next: Snapshot) {
+  if ((await read($, snapshot))?.at !== next.at) await update($, snapshot, () => next)
+}
+
 // Every open session runs this mod, so one shared file lets a single session sample for all of them.
 async function tick($: Engine) {
   if (isTicking) return
@@ -64,7 +74,7 @@ async function tick($: Engine) {
     }
     if (shared && !Array.isArray(shared.snapshot?.sections)) shared = null
     if (shared && at - shared.snapshot.at < seconds * 1000 - 1000) {
-      await update($, snapshot, () => shared!.snapshot)
+      await publish($, shared!.snapshot)
       return
     }
 
@@ -80,7 +90,7 @@ async function tick($: Engine) {
     ])
 
     if (!isUsableSample(ps, loadavg)) {
-      if (shared) await update($, snapshot, () => shared!.snapshot)
+      if (shared) await publish($, shared!.snapshot)
       return
     }
 
@@ -104,7 +114,7 @@ async function tick($: Engine) {
     }
 
     if (isSessionReadFailed(sessions, lstartByPid)) {
-      if (shared) await update($, snapshot, () => shared!.snapshot)
+      if (shared) await publish($, shared!.snapshot)
       return
     }
 
@@ -158,7 +168,7 @@ async function tick($: Engine) {
     const temp = `${file}.${at}.tmp`
     await $.fs.write(temp, JSON.stringify(next))
     await run($, ['mv', '-f', temp, file])
-    await update($, snapshot, () => next.snapshot)
+    await publish($, next.snapshot)
   } finally {
     isTicking = false
   }
@@ -331,7 +341,7 @@ export const register: Register = on => {
         </Text>
         <Text>{explain(snap.cores)}</Text>
         {meters($, elements, snap, await read($, isMetersCollapsed), await read($, pendingStop), await read($, isDiagnosisCollapsed))}
-        {idleBox($, elements, snap, await read($, pendingStop), await read($, isIdleCollapsed))}
+        {idleBox($, elements, snap, await read($, pendingStop), await read($, isIdleCollapsed), await read($, checkedPids), await read($, isBulkStopPending), (await read($, range)).isOn)}
         {Svg && snap.history.length > 1 && (
           <Svg
             source={chart(snap)}
@@ -561,9 +571,34 @@ async function stopSession($: Engine, snap: Snapshot, pid: number, name: string)
 
 const formatIdle = (sec: number) => (sec >= 86400 ? `${Math.floor(sec / 86400)} d ${Math.floor((sec % 86400) / 3600)} h` : sec >= 3600 ? `${Math.floor(sec / 3600)} h ${Math.floor((sec % 3600) / 60)} min` : `${Math.floor(sec / 60)} min`)
 
-function idleBox($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, pending: number | null, isCollapsed: boolean) {
+async function setChecked($: Engine, pids: number[]) {
+  await update($, checkedPids, () => pids)
+  await update($, isBulkStopPending, () => false)
+}
+
+async function tickOne($: Engine, order: number[], ticked: number[], pid: number) {
+  const { isOn, anchor } = await read($, range)
+  const isTicking = !ticked.includes(pid)
+  const from = anchor === null ? -1 : order.indexOf(anchor)
+  const isRange = isOn && from >= 0 && anchor !== pid
+  const to = order.indexOf(pid)
+  const hit = isRange ? order.slice(Math.min(from, to), Math.max(from, to) + 1) : [pid]
+  await setChecked($, order.filter(p => (hit.includes(p) ? isTicking : ticked.includes(p))))
+  if (isOn) await update($, range, () => ({ isOn: !isRange, anchor: isRange ? null : pid }))
+}
+
+async function stopChecked($: Engine, snap: Snapshot, pids: number[]) {
+  const sessions = (snap.idleSessions ?? []).filter(s => pids.includes(s.pid))
+  await setChecked($, [])
+  for (const s of sessions) await run($, ['kill', '-TERM', String(s.pid)])
+  if (sessions.length) $.ui.toast(`Asked ${sessions.length} idle session${sessions.length === 1 ? '' : 's'} to stop. Their history is kept.`)
+}
+
+function idleBox($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap: Snapshot, pending: number | null, isCollapsed: boolean, checked: number[], isBulkPending: boolean, isRangeOn: boolean) {
   const idle = snap.idleSessions ?? []
   const chats = snap.codexChats ?? []
+  const ticked = idle.filter(s => checked.includes(s.pid)).map(s => s.pid)
+  const isAllTicked = idle.length > 0 && ticked.length === idle.length
   if (idle.length === 0 && chats.length === 0) return null
   const { Box, Text, Button } = elements
   const freeGb = idle.reduce((sum, s) => sum + s.memMb, 0) / 1024
@@ -577,9 +612,31 @@ function idleBox($: Engine, elements: ReturnType<Engine['ui']['resolve']>, snap:
           Each open session keeps a program running. Stopping one frees its memory and keeps its history; sending it a message starts it again.
         </Text>
       )}
+      {!isCollapsed && idle.length > 0 && (
+        <Box key="idle-bulk" flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+          <Box flexDirection="row" alignItems="center" columnGap={1}>
+            <Button key="check-all" plain label={`${isAllTicked ? '☑' : '☐'} Select all`} onPress={() => setChecked($, isAllTicked ? [] : idle.map(s => s.pid))} />
+            <Button key="check-range" variant={isRangeOn ? 'primary' : 'secondary'} label={isRangeOn ? 'Range: tick two' : 'Range'} onPress={() => update($, range, () => ({ isOn: !isRangeOn, anchor: null }))} />
+          </Box>
+          {ticked.length > 0 && (
+            <Button
+              key="stop-checked"
+              variant="secondary"
+              label={isBulkPending ? `Press again to stop ${ticked.length}` : `Stop checked (${ticked.length})`}
+              onPress={async () => (isBulkPending ? stopChecked($, snap, ticked) : update($, isBulkStopPending, () => true))}
+            />
+          )}
+        </Box>
+      )}
       {!isCollapsed &&
         idle.map(session => (
           <Box key={`idle-${session.pid}`} flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1}>
+            <Button
+              key={`check-${session.pid}`}
+              plain
+              label={ticked.includes(session.pid) ? '☑' : '☐'}
+              onPress={() => tickOne($, idle.map(s => s.pid), ticked, session.pid)}
+            />
             <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
               <Text>{session.name}</Text>
               <Text size="caption" dimColor tabular>
